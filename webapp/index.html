@@ -314,6 +314,21 @@
   .signin-card p{font-size:12.5px;color:var(--fg-dim);margin:0 0 20px;}
   .signin-card .btn{width:100%;}
   .signin-card .err{margin-top:12px;font-size:11.5px;color:var(--bad);}
+
+  .modal-overlay{position:fixed;inset:0;background:rgba(10,9,7,.42);display:flex;align-items:center;justify-content:center;padding:24px;z-index:50;}
+  .modal{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px;max-height:86vh;overflow:auto;}
+  .modal h2{font-family:var(--font-display);font-size:15px;font-weight:650;margin:0 0 16px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11.5px;font-weight:600;color:var(--fg-dim);margin-bottom:5px;}
+  .field input[type=text],.field input[type=number],.field input[type=date],.field select{
+    width:100%;height:32px;background:var(--panel-raised);border:1px solid var(--border);border-radius:4px;
+    padding:0 10px;color:var(--fg);font-size:12.5px;font-family:inherit;
+  }
+  .field input:focus,.field select:focus{outline:1.5px solid var(--accent);outline-offset:0;}
+  .field-row{display:flex;gap:10px;}
+  .field-row .field{flex:1;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;}
+  .modal-err{font-size:11.5px;color:var(--bad);margin-top:10px;}
 </style>
 
 <div class="signin-screen" id="signin-screen" style="display:none;">
@@ -1249,7 +1264,8 @@ function resCellClass(w){
 
 function viewResourcing(){
   var weekLabels = ['This week','Next week','Week 3','Week 4'];
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Resourcing</h1></div></div>';
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Resourcing</h1></div>' +
+    '<button type="button" class="btn btn-accent" id="new-teammate-btn"'+(canWrite?'':' disabled')+'>+ Add teammate</button></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Team capacity</h2><span class="sub">% of a 40h week allocated across active projects</span></div>';
 
   var cellsHtml = '<div class="res-head">Teammate</div>' + weekLabels.map(function(w){ return '<div class="res-head">'+w+'</div>'; }).join('');
@@ -1276,16 +1292,160 @@ function render(){
   else if (route.view === 'projects') { main.innerHTML = viewProjects(); bindProjectsView(); }
   else if (route.view === 'project') { main.innerHTML = viewProject(route.id); bindProjectDetailView(); }
   else if (route.view === 'time') { main.innerHTML = viewTime(); bindTimeView(); }
-  else if (route.view === 'resourcing') main.innerHTML = viewResourcing();
+  else if (route.view === 'resourcing') { main.innerHTML = viewResourcing(); bindResourcingView(); }
   else if (route.view === 'billing') main.innerHTML = viewBilling();
   else if (route.view === 'integrations') { main.innerHTML = viewIntegrations(); bindIntegrationsView(); }
   else main.innerHTML = viewDashboard();
 
   var newBtn = document.getElementById('new-project-btn');
-  if (newBtn) newBtn.addEventListener('click', function(){ flashToast('New-project wizard is a prototype placeholder'); });
+  if (newBtn) newBtn.addEventListener('click', openNewProjectModal);
+}
+
+function bindResourcingView(){
+  var newTeammateBtn = document.getElementById('new-teammate-btn');
+  if (newTeammateBtn) newTeammateBtn.addEventListener('click', openNewTeammateModal);
 }
 
 window.addEventListener('hashchange', render);
+
+// ================= Modals =================
+function closeModal(){
+  var overlay = document.getElementById('modal-overlay');
+  if (overlay) overlay.remove();
+  document.removeEventListener('keydown', modalEscHandler);
+}
+function modalEscHandler(e){ if (e.key === 'Escape') closeModal(); }
+function openModal(innerHtml){
+  closeModal();
+  var overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'modal-overlay';
+  overlay.innerHTML = '<div class="modal">'+innerHtml+'</div>';
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) closeModal(); });
+  document.body.appendChild(overlay);
+  document.addEventListener('keydown', modalEscHandler);
+  return overlay;
+}
+function dateInputToShortLabel(val){
+  var parts = val.split('-');
+  var d = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10));
+  return d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+}
+function deriveInitials(name){
+  var words = name.trim().split(/\s+/).filter(function(w){ return w; });
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0,2).toUpperCase();
+  return (words[0][0] + words[words.length-1][0]).toUpperCase();
+}
+
+function openNewProjectModal(){
+  if (!canWrite) return;
+  var todayVal = isoDate(new Date());
+  var ownerOptions = TEAM.length
+    ? TEAM.map(function(u){ return '<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name)+'</option>'; }).join('')
+    : '<option value="">No team members yet</option>';
+  var statusOptions = ['on-track','at-risk','over-budget','completed'].map(function(s){
+    return '<option value="'+s+'">'+STATUS_LABEL[s]+'</option>';
+  }).join('');
+
+  var overlay = openModal(
+    '<h2>New project</h2>' +
+    '<form id="new-project-form">' +
+      '<div class="field"><label for="np-name">Project name</label><input type="text" id="np-name" required></div>' +
+      '<div class="field"><label for="np-client">Client</label><input type="text" id="np-client" required></div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="np-owner">Owner</label><select id="np-owner">'+ownerOptions+'</select></div>' +
+        '<div class="field"><label for="np-status">Status</label><select id="np-status">'+statusOptions+'</select></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="np-start">Start date</label><input type="date" id="np-start" value="'+todayVal+'"></div>' +
+        '<div class="field"><label for="np-due">Due date</label><input type="date" id="np-due" required></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="np-hours">Budget hours</label><input type="number" id="np-hours" min="0" step="1" value="100"></div>' +
+        '<div class="field"><label for="np-amount">Budget amount ($)</label><input type="number" id="np-amount" min="0" step="100" value="10000"></div>' +
+      '</div>' +
+      '<div class="modal-err" id="np-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="np-cancel">Cancel</button><button type="submit" class="btn btn-accent">Create project</button></div>' +
+    '</form>'
+  );
+
+  overlay.querySelector('#np-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#new-project-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var name = overlay.querySelector('#np-name').value.trim();
+    var client = overlay.querySelector('#np-client').value.trim();
+    var due = overlay.querySelector('#np-due').value;
+    var errEl = overlay.querySelector('#np-err');
+    if (!name || !client || !due){
+      errEl.textContent = 'Project name, client, and due date are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    var start = overlay.querySelector('#np-start').value;
+    var id = 'p_' + Date.now().toString(36);
+    var project = {
+      id: id,
+      name: name,
+      client: client,
+      owner: overlay.querySelector('#np-owner').value,
+      status: overlay.querySelector('#np-status').value,
+      start: start ? dateInputToShortLabel(start) : '',
+      due: dateInputToShortLabel(due),
+      budgetHours: Math.max(0, parseInt(overlay.querySelector('#np-hours').value,10) || 0),
+      loggedHours: 0,
+      budgetAmount: Math.max(0, parseInt(overlay.querySelector('#np-amount').value,10) || 0),
+      billedAmount: 0,
+      stories: [],
+      order: Date.now()
+    };
+    db.collection('projects').doc(id).set(project).then(function(){
+      closeModal();
+      flashToast('Project created');
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not create project. Please try again.';
+      errEl.style.display = 'block';
+    });
+  });
+}
+
+function openNewTeammateModal(){
+  if (!canWrite) return;
+  var overlay = openModal(
+    '<h2>Add teammate</h2>' +
+    '<form id="new-teammate-form">' +
+      '<div class="field"><label for="nt-name">Full name</label><input type="text" id="nt-name" required></div>' +
+      '<div class="field"><label for="nt-role">Role</label><input type="text" id="nt-role" placeholder="e.g. Designer" required></div>' +
+      '<div class="modal-err" id="nt-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="nt-cancel">Cancel</button><button type="submit" class="btn btn-accent">Add teammate</button></div>' +
+    '</form>'
+  );
+
+  overlay.querySelector('#nt-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#new-teammate-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var name = overlay.querySelector('#nt-name').value.trim();
+    var role = overlay.querySelector('#nt-role').value.trim();
+    var errEl = overlay.querySelector('#nt-err');
+    if (!name || !role){
+      errEl.textContent = 'Name and role are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    var id = 'u_' + Date.now().toString(36);
+    var teammate = {id: id, name: name, role: role, initials: deriveInitials(name), order: Date.now()};
+    var batch = db.batch();
+    batch.set(db.collection('team').doc(id), teammate);
+    batch.set(db.collection('resourcing').doc(id), {id: id, weeks: [0,0,0,0]});
+    batch.commit().then(function(){
+      closeModal();
+      flashToast(name + ' added to the team');
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not add teammate. Please try again.';
+      errEl.style.display = 'block';
+    });
+  });
+}
 
 // ================= Toast =================
 var toastEl = document.getElementById('toast');
