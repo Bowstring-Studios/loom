@@ -5,6 +5,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyCwD2UsZtwgDqRyH5n2y0H06VVQI_jOscI",
+    authDomain: "loom-bowstring.firebaseapp.com",
+    projectId: "loom-bowstring",
+    storageBucket: "loom-bowstring.firebasestorage.app",
+    messagingSenderId: "26759743206",
+    appId: "1:26759743206:web:fe565f5530c067f7addd27"
+  });
+</script>
 <style>
   /* Layout: fixed left sidebar (collapses to a wrapping top rail under 760px) + scrolling main.
      Views are hash-routed: #dashboard #projects #project-<id> #time #resourcing #billing #integrations */
@@ -293,9 +306,31 @@
     z-index:40;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .signin-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .signin-card{width:100%;max-width:340px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:28px 26px;text-align:center;}
+  .signin-card svg{margin-bottom:14px;}
+  .signin-card h1{font-family:var(--font-display);font-size:16px;font-weight:650;margin:0 0 4px;}
+  .signin-card p{font-size:12.5px;color:var(--fg-dim);margin:0 0 20px;}
+  .signin-card .btn{width:100%;}
+  .signin-card .err{margin-top:12px;font-size:11.5px;color:var(--bad);}
 </style>
 
-<div class="shell">
+<div class="signin-screen" id="signin-screen" style="display:none;">
+  <div class="signin-card">
+    <svg width="28" height="28" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="17" cy="17" r="16" stroke="var(--fg)" stroke-width="2"/>
+      <path d="M12 9 C 20 9, 24 13, 24 17 C 24 21, 20 25, 12 25" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M12 9 L24 17 L12 25" stroke="var(--fg-dim)" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+    <h1>Sign in to Loom</h1>
+    <p>Use your Bowstring Google account to continue.</p>
+    <button type="button" class="btn btn-accent" id="signin-btn">Sign in with Google</button>
+    <div class="err" id="signin-err" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="shell" id="shell">
   <aside class="sidebar">
     <div class="brand">
       <svg width="20" height="20" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -318,13 +353,14 @@
     </div>
 
     <div class="sidebar-foot" id="sidebar-foot">
-      <div class="avatar">Y</div>
-      <div class="me"><b>You</b><span id="me-role">Connecting&hellip;</span></div>
+      <div class="avatar" id="me-avatar">Y</div>
+      <div class="me"><b id="me-name">You</b><span id="me-role">Connecting&hellip;</span></div>
       <div class="theme-toggle" role="group" aria-label="Theme">
         <button type="button" id="theme-dark" aria-label="Dark theme">●</button>
         <button type="button" id="theme-light" aria-label="Light theme">○</button>
         <button type="button" id="theme-system" aria-label="System theme">◐</button>
       </div>
+      <button type="button" class="btn" id="signout-btn" title="Sign out" aria-label="Sign out" style="display:none;width:28px;height:28px;padding:0;flex:none;">⏻</button>
     </div>
   </aside>
 
@@ -486,11 +522,11 @@ function avatarEl(u, size){
 
 // ================= Database =================
 // Loom's shared data (team, projects, resourcing, the weekly-hours stat) lives
-// in this artifact's database, so every teammate who opens the link sees and
-// edits the same workspace. Each viewer's own timesheet lives in their private
-// data/users/<id>/timesheet document, which only they can read or write.
+// in Firestore, so every signed-in teammate sees and edits the same workspace.
+// Each viewer's own timesheet lives in their private data/users/<uid>/week-<id>
+// document, enforced by Firestore security rules.
 var TS_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-var db = null, userCap = null, myId = null, canWrite = false;
+var db = null, auth = null, myId = null, canWrite = false, currentUser = null;
 var dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
 var loadTimedOut = false;
 var tsUnsubscribe = null;
@@ -623,11 +659,33 @@ function goToWeek(monday){
   subscribeTimesheet();
 }
 
+function showSignIn(){
+  document.getElementById('signin-screen').style.display = 'flex';
+  document.getElementById('shell').style.display = 'none';
+}
+function hideSignIn(){
+  document.getElementById('signin-screen').style.display = 'none';
+  document.getElementById('shell').style.display = '';
+  var errEl = document.getElementById('signin-err');
+  if (errEl) errEl.style.display = 'none';
+}
+function signInWithGoogle(){
+  var provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({hd: 'bowstring.tv'});
+  auth.signInWithPopup(provider).catch(function(err){
+    var errEl = document.getElementById('signin-err');
+    if (errEl){
+      errEl.textContent = (err && err.message) || 'Sign-in failed. Please try again.';
+      errEl.style.display = 'block';
+    }
+  });
+}
+function signOutOfLoom(){
+  auth.signOut();
+}
+
 async function bootData(){
-  var hasClaude = typeof claude !== 'undefined' && claude && typeof claude.use === 'function';
-  db = hasClaude ? await claude.use('db') : null;
-  userCap = hasClaude ? await claude.use('user') : null;
-  if (!db){
+  if (typeof firebase === 'undefined'){
     TEAM = SEED_TEAM; PROJECTS = SEED_PROJECTS; RESOURCING = SEED_RESOURCING;
     WEEKLY_TOTALS = SEED_WEEKLY_TOTALS;
     TIMESHEET = {days: TS_DAYS, weekLabel: fmtWeekLabel(currentWeekMonday), rows: SEED_TIMESHEET.rows};
@@ -635,9 +693,32 @@ async function bootData(){
     onDataChange();
     return;
   }
-  myId = userCap ? await userCap.id() : null;
-  canWrite = userCap ? !!(await userCap.can('data.write')) : false;
-  initData();
+  auth = firebase.auth();
+  db = firebase.firestore();
+
+  document.getElementById('signin-btn').addEventListener('click', signInWithGoogle);
+  document.getElementById('signout-btn').addEventListener('click', signOutOfLoom);
+
+  auth.onAuthStateChanged(function(user){
+    currentUser = user;
+    if (tsUnsubscribe){ tsUnsubscribe(); tsUnsubscribe = null; }
+    if (!user){
+      myId = null; canWrite = false;
+      dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
+      document.getElementById('signout-btn').style.display = 'none';
+      showSignIn();
+      return;
+    }
+    hideSignIn();
+    myId = user.uid;
+    canWrite = true;
+    var name = user.displayName || user.email || 'You';
+    var initials = name.split(/\s+/).map(function(w){ return w[0]; }).join('').slice(0,2).toUpperCase();
+    document.getElementById('me-avatar').textContent = initials || 'Y';
+    document.getElementById('me-name').textContent = name;
+    document.getElementById('signout-btn').style.display = '';
+    initData();
+  });
 }
 
 var tsSaveTimer = null;
