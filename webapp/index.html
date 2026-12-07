@@ -459,6 +459,7 @@ var STATUS_CLASS_STORY = {'todo':'done','in-progress':'warn','review':'ok','done
 
 // Seed: hours logged per team member, for the dashboard sparkline (last 8 weeks, team total).
 var SEED_WEEKLY_TOTALS = [212, 228, 241, 198, 256, 233, 247, 261];
+var BLANK_WEEKLY_TOTALS = [0, 0, 0, 0, 0, 0, 0, 0];
 
 // Seed: a starter timesheet, written into each signed-in viewer's own private
 // data/users/<id>/timesheet the first time they open Loom.
@@ -556,90 +557,53 @@ function allCoreReady(){
   return !!dataReady.team && !!dataReady.projects && !!dataReady.resourcing && !!dataReady.stats && !!dataReady.timesheet;
 }
 
-function seedTeam(){
-  if (!canWrite) return;
-  SEED_TEAM.forEach(function(u, i){
-    db.collection('team').doc(u.id).set(Object.assign({order:i}, u)).catch(function(){});
-  });
-}
-function seedProjects(){
-  if (!canWrite) return;
-  SEED_PROJECTS.forEach(function(p, i){
-    db.collection('projects').doc(p.id).set(Object.assign({order:i}, p)).catch(function(){});
-  });
-}
-function seedResourcing(){
-  if (!canWrite) return;
-  SEED_RESOURCING.forEach(function(r){
-    db.collection('resourcing').doc(r.id).set(r).catch(function(){});
-  });
-}
-function seedStats(){
-  if (!canWrite) return;
-  db.doc('stats/weekly-hours').set({values: SEED_WEEKLY_TOTALS}).catch(function(){});
-}
-function seedIntegrations(){
-  if (!canWrite) return;
-  db.doc('settings/integrations').set({items: SEED_INTEGRATIONS}).catch(function(){});
-}
-
 function initData(){
   var loadTimer = setTimeout(function(){ loadTimedOut = true; onDataChange(); }, 10000);
   function settled(){ clearTimeout(loadTimer); }
 
   db.collection('team').onSnapshot(function(snap){
     settled();
-    if (snap.empty){ seedTeam(); if (!canWrite){ TEAM = SEED_TEAM; dataReady.team = true; onDataChange(); } return; }
     TEAM = snap.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return a.order - b.order; });
     dataReady.team = true;
     onDataChange();
-  }, function(){ TEAM = SEED_TEAM; dataReady.team = 'error'; onDataChange(); });
+  }, function(){ TEAM = []; dataReady.team = 'error'; onDataChange(); });
 
   db.collection('projects').onSnapshot(function(snap){
     settled();
-    if (snap.empty){ seedProjects(); if (!canWrite){ PROJECTS = SEED_PROJECTS; dataReady.projects = true; onDataChange(); } return; }
     PROJECTS = snap.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return a.order - b.order; });
     dataReady.projects = true;
     onDataChange();
-  }, function(){ PROJECTS = SEED_PROJECTS; dataReady.projects = 'error'; onDataChange(); });
+  }, function(){ PROJECTS = []; dataReady.projects = 'error'; onDataChange(); });
 
   db.collection('resourcing').onSnapshot(function(snap){
     settled();
-    if (snap.empty){ seedResourcing(); if (!canWrite){ RESOURCING = SEED_RESOURCING; dataReady.resourcing = true; onDataChange(); } return; }
     RESOURCING = snap.docs.map(function(d){ return d.data(); });
     dataReady.resourcing = true;
     onDataChange();
-  }, function(){ RESOURCING = SEED_RESOURCING; dataReady.resourcing = 'error'; onDataChange(); });
+  }, function(){ RESOURCING = []; dataReady.resourcing = 'error'; onDataChange(); });
 
   db.doc('stats/weekly-hours').onSnapshot(function(snap){
     settled();
-    if (!snap.exists){ seedStats(); if (!canWrite){ WEEKLY_TOTALS = SEED_WEEKLY_TOTALS; dataReady.stats = true; onDataChange(); } return; }
-    WEEKLY_TOTALS = snap.data().values;
+    WEEKLY_TOTALS = snap.exists ? snap.data().values : BLANK_WEEKLY_TOTALS;
     dataReady.stats = true;
     onDataChange();
-  }, function(){ WEEKLY_TOTALS = SEED_WEEKLY_TOTALS; dataReady.stats = 'error'; onDataChange(); });
+  }, function(){ WEEKLY_TOTALS = BLANK_WEEKLY_TOTALS; dataReady.stats = 'error'; onDataChange(); });
 
   db.doc('settings/integrations').onSnapshot(function(snap){
-    if (!snap.exists){ seedIntegrations(); if (!canWrite){ INTEGRATIONS = SEED_INTEGRATIONS; onDataChange(); } return; }
-    INTEGRATIONS = snap.data().items || SEED_INTEGRATIONS;
+    INTEGRATIONS = snap.exists ? (snap.data().items || []) : [];
     onDataChange();
-  }, function(){ INTEGRATIONS = SEED_INTEGRATIONS; });
+  }, function(){ INTEGRATIONS = []; });
 
   subscribeTimesheet(settled);
-}
-
-function blankWeekRows(){
-  return SEED_TIMESHEET.rows.map(function(r){ return {project:r.project, story:r.story, hours:[0,0,0,0,0,0,0]}; });
 }
 
 function subscribeTimesheet(onSettled){
   if (tsUnsubscribe){ tsUnsubscribe(); tsUnsubscribe = null; }
   var weekId = isoDate(currentWeekMonday);
-  var isThisWeek = weekId === isoDate(THIS_WEEK_MONDAY);
   var label = fmtWeekLabel(currentWeekMonday);
 
   if (!myId){
-    TIMESHEET = {days: TS_DAYS, weekLabel: label, rows: isThisWeek ? SEED_TIMESHEET.rows : blankWeekRows()};
+    TIMESHEET = {days: TS_DAYS, weekLabel: label, rows: []};
     dataReady.timesheet = 'local';
     if (onSettled) onSettled();
     onDataChange();
@@ -649,17 +613,11 @@ function subscribeTimesheet(onSettled){
   var tsDoc = db.collection('data/users/'+myId).doc('week-'+weekId);
   tsUnsubscribe = tsDoc.onSnapshot(function(snap){
     if (onSettled) onSettled();
-    if (!snap.exists){
-      var seedRows = isThisWeek ? SEED_TIMESHEET.rows : blankWeekRows();
-      if (canWrite && isThisWeek) tsDoc.set({weekLabel: label, rows: seedRows}).catch(function(){});
-      TIMESHEET = {days: TS_DAYS, weekLabel: label, rows: seedRows};
-    } else {
-      TIMESHEET = Object.assign({days: TS_DAYS, weekLabel: label}, snap.data());
-    }
+    TIMESHEET = snap.exists ? Object.assign({days: TS_DAYS, weekLabel: label}, snap.data()) : {days: TS_DAYS, weekLabel: label, rows: []};
     dataReady.timesheet = true;
     onDataChange();
   }, function(){
-    TIMESHEET = {days: TS_DAYS, weekLabel: label, rows: isThisWeek ? SEED_TIMESHEET.rows : blankWeekRows()};
+    TIMESHEET = {days: TS_DAYS, weekLabel: label, rows: []};
     dataReady.timesheet = 'error';
     onDataChange();
   });
@@ -796,7 +754,7 @@ function viewDashboard(){
   var atRisk = PROJECTS.filter(function(p){ return p.status==='at-risk' || p.status==='over-budget'; });
   var weekHours = WEEKLY_TOTALS[WEEKLY_TOTALS.length-1];
   var prevWeekHours = WEEKLY_TOTALS[WEEKLY_TOTALS.length-2];
-  var avgUtil = Math.round(sum(RESOURCING, function(r){ return r.weeks[0]; }) / RESOURCING.length);
+  var avgUtil = RESOURCING.length > 0 ? Math.round(sum(RESOURCING, function(r){ return r.weeks[0]; }) / RESOURCING.length) : 0;
 
   var weekDeltaPct = prevWeekHours > 0 ? Math.round(((weekHours - prevWeekHours) / prevWeekHours) * 100) : 0;
   var kpis = [
