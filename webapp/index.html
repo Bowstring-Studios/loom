@@ -379,6 +379,7 @@ var TEAM = [];
 var PROJECTS = [];
 var RESOURCING = [];
 var WEEKLY_TOTALS = [];
+var INTEGRATIONS = [];
 var TIMESHEET = {weekLabel:'', days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], rows:[]};
 
 function user(id){ return TEAM.find(function(u){ return u.id===id; }) || {id:id,name:'Unknown',initials:'?',role:''}; }
@@ -577,6 +578,10 @@ function seedStats(){
   if (!canWrite) return;
   db.doc('stats/weekly-hours').set({values: SEED_WEEKLY_TOTALS}).catch(function(){});
 }
+function seedIntegrations(){
+  if (!canWrite) return;
+  db.doc('settings/integrations').set({items: SEED_INTEGRATIONS}).catch(function(){});
+}
 
 function initData(){
   var loadTimer = setTimeout(function(){ loadTimedOut = true; onDataChange(); }, 10000);
@@ -613,6 +618,12 @@ function initData(){
     dataReady.stats = true;
     onDataChange();
   }, function(){ WEEKLY_TOTALS = SEED_WEEKLY_TOTALS; dataReady.stats = 'error'; onDataChange(); });
+
+  db.doc('settings/integrations').onSnapshot(function(snap){
+    if (!snap.exists){ seedIntegrations(); if (!canWrite){ INTEGRATIONS = SEED_INTEGRATIONS; onDataChange(); } return; }
+    INTEGRATIONS = snap.data().items || SEED_INTEGRATIONS;
+    onDataChange();
+  }, function(){ INTEGRATIONS = SEED_INTEGRATIONS; });
 
   subscribeTimesheet(settled);
 }
@@ -687,7 +698,7 @@ function signOutOfLoom(){
 async function bootData(){
   if (typeof firebase === 'undefined'){
     TEAM = SEED_TEAM; PROJECTS = SEED_PROJECTS; RESOURCING = SEED_RESOURCING;
-    WEEKLY_TOTALS = SEED_WEEKLY_TOTALS;
+    WEEKLY_TOTALS = SEED_WEEKLY_TOTALS; INTEGRATIONS = SEED_INTEGRATIONS;
     TIMESHEET = {days: TS_DAYS, weekLabel: fmtWeekLabel(currentWeekMonday), rows: SEED_TIMESHEET.rows};
     dataReady = {team:true, projects:true, resourcing:true, stats:true, timesheet:'local'};
     onDataChange();
@@ -1190,7 +1201,7 @@ function bindTimeView(){
   });
 }
 
-var INTEGRATIONS = [
+var SEED_INTEGRATIONS = [
   {name:'Slack', desc:'Post project updates and @mentions to a channel.', connected:true},
   {name:'Google Calendar', desc:'Sync due dates and milestones to your calendar.', connected:true},
   {name:'QuickBooks', desc:'Two-way sync for invoices, AP status, and the admin data export.', connected:true},
@@ -1202,7 +1213,7 @@ var INTEGRATIONS = [
 function viewIntegrations(){
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Integrations</h1></div></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Connected apps</h2><span class="sub">'+INTEGRATIONS.filter(function(i){return i.connected;}).length+' of '+INTEGRATIONS.length+' connected</span></div>';
-  html += '<p class="muted" style="margin:-4px 0 16px;font-size:12.5px;">This is a prototype &mdash; these cards show how integrations would appear; none are actually wired up to a third-party service.</p>';
+  html += '<p class="muted" style="margin:-4px 0 16px;font-size:12.5px;">Connect/Disconnect toggles this workspace\'s integration status, shared with your team &mdash; none of these are actually wired up to a real third-party API yet.</p>';
   html += '<div class="cards">' + INTEGRATIONS.map(function(i){
     return '<div class="pcard" style="cursor:default;">' +
       '<div class="top"><h3 style="margin:0;">'+escapeHtml(i.name)+'</h3>' +
@@ -1217,7 +1228,13 @@ function viewIntegrations(){
 function bindIntegrationsView(){
   document.querySelectorAll('[data-integration]').forEach(function(btn){
     btn.addEventListener('click', function(){
-      flashToast(btn.getAttribute('data-integration') + ' isn\'t wired up in this prototype');
+      var name = btn.getAttribute('data-integration');
+      var item = INTEGRATIONS.filter(function(i){ return i.name === name; })[0];
+      if (!item) return;
+      item.connected = !item.connected;
+      if (canWrite && db) db.doc('settings/integrations').set({items: INTEGRATIONS}).catch(function(){});
+      flashToast(name + (item.connected ? ' connected' : ' disconnected'));
+      render();
     });
   });
 }
