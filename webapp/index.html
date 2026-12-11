@@ -965,7 +965,10 @@ function viewProject(id){
   var html = '<div class="crumb"><a href="#projects">Projects</a> / '+escapeHtml(p.client)+'</div>';
   html += '<div class="detail-head"><div><h1 style="font-family:var(--font-display);font-size:22px;font-weight:800;margin:0 0 4px;">'+escapeHtml(p.name)+'</h1>' +
     '<div class="muted" style="font-size:13px;">'+escapeHtml(p.client)+' &middot; '+p.start+' – '+p.due+'</div></div>' +
-    '<span class="pill '+STATUS_COLOR[p.status]+'" style="font-size:12px;padding:6px 14px;">'+STATUS_LABEL[p.status]+'</span></div>';
+    '<div style="display:flex;align-items:center;gap:8px;">' +
+    '<span class="pill '+STATUS_COLOR[p.status]+'" style="font-size:12px;padding:6px 14px;">'+STATUS_LABEL[p.status]+'</span>' +
+    (canWrite ? '<button type="button" class="btn" id="edit-project-btn">Edit</button><button type="button" class="btn" id="delete-project-btn">Delete</button>' : '') +
+    '</div></div>';
 
   html += '<div class="detail-stats panel" style="display:flex;margin-bottom:18px;">' +
     '<div class="dstat"><div class="n">'+p.loggedHours+' / '+p.budgetHours+'h</div><div class="l">Hours used</div></div>' +
@@ -1017,13 +1020,18 @@ function viewProject(id){
 
   return html;
 }
-function bindProjectDetailView(){
+function bindProjectDetailView(id){
   document.querySelectorAll('.proj-tab-btn').forEach(function(btn){
     btn.addEventListener('click', function(){
       projectDetailTab = btn.getAttribute('data-tab');
       render();
     });
   });
+  var p = projectById(id);
+  var editBtn = document.getElementById('edit-project-btn');
+  if (editBtn && p) editBtn.addEventListener('click', function(){ openEditProjectModal(p); });
+  var delBtn = document.getElementById('delete-project-btn');
+  if (delBtn && p) delBtn.addEventListener('click', function(){ deleteProject(p); });
 }
 
 function taskTrackerPanel(p, team){
@@ -1271,7 +1279,13 @@ function viewResourcing(){
   var cellsHtml = '<div class="res-head">Teammate</div>' + weekLabels.map(function(w){ return '<div class="res-head">'+w+'</div>'; }).join('');
   RESOURCING.forEach(function(r){
     var u = user(r.id);
-    cellsHtml += '<div class="res-name">'+avatarEl(u,26)+'<span>'+escapeHtml(u.name)+'</span></div>';
+    cellsHtml += '<div class="res-name" style="justify-content:space-between;">' +
+      '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'+avatarEl(u,26)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(u.name)+'</span></div>' +
+      (canWrite ? '<div style="display:flex;gap:2px;flex:none;">' +
+        '<button type="button" class="btn" data-edit-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Edit" aria-label="Edit">✎</button>' +
+        '<button type="button" class="btn" data-delete-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Remove" aria-label="Remove">×</button>' +
+        '</div>' : '') +
+      '</div>';
     cellsHtml += r.weeks.map(function(w){
       return '<div class="res-cell '+resCellClass(w)+'">'+w+'%</div>';
     }).join('');
@@ -1290,7 +1304,7 @@ function render(){
   var route = currentRoute();
   if (route.view === 'dashboard') main.innerHTML = viewDashboard();
   else if (route.view === 'projects') { main.innerHTML = viewProjects(); bindProjectsView(); }
-  else if (route.view === 'project') { main.innerHTML = viewProject(route.id); bindProjectDetailView(); }
+  else if (route.view === 'project') { main.innerHTML = viewProject(route.id); bindProjectDetailView(route.id); }
   else if (route.view === 'time') { main.innerHTML = viewTime(); bindTimeView(); }
   else if (route.view === 'resourcing') { main.innerHTML = viewResourcing(); bindResourcingView(); }
   else if (route.view === 'billing') main.innerHTML = viewBilling();
@@ -1304,6 +1318,16 @@ function render(){
 function bindResourcingView(){
   var newTeammateBtn = document.getElementById('new-teammate-btn');
   if (newTeammateBtn) newTeammateBtn.addEventListener('click', openNewTeammateModal);
+  document.querySelectorAll('[data-edit-teammate]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      openEditTeammateModal(user(btn.getAttribute('data-edit-teammate')));
+    });
+  });
+  document.querySelectorAll('[data-delete-teammate]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      deleteTeammate(user(btn.getAttribute('data-delete-teammate')));
+    });
+  });
 }
 
 window.addEventListener('hashchange', render);
@@ -1444,6 +1468,131 @@ function openNewTeammateModal(){
       errEl.textContent = (err && err.message) || 'Could not add teammate. Please try again.';
       errEl.style.display = 'block';
     });
+  });
+}
+
+function openEditProjectModal(p){
+  if (!canWrite) return;
+  var ownerOptions = TEAM.length
+    ? TEAM.map(function(u){ return '<option value="'+escapeHtml(u.id)+'"'+(u.id===p.owner?' selected':'')+'>'+escapeHtml(u.name)+'</option>'; }).join('')
+    : '<option value="">No team members yet</option>';
+  var statusOptions = ['on-track','at-risk','over-budget','completed'].map(function(s){
+    return '<option value="'+s+'"'+(s===p.status?' selected':'')+'>'+STATUS_LABEL[s]+'</option>';
+  }).join('');
+
+  var overlay = openModal(
+    '<h2>Edit project</h2>' +
+    '<form id="edit-project-form">' +
+      '<div class="field"><label for="ep-name">Project name</label><input type="text" id="ep-name" required value="'+escapeHtml(p.name)+'"></div>' +
+      '<div class="field"><label for="ep-client">Client</label><input type="text" id="ep-client" required value="'+escapeHtml(p.client)+'"></div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="ep-owner">Owner</label><select id="ep-owner">'+ownerOptions+'</select></div>' +
+        '<div class="field"><label for="ep-status">Status</label><select id="ep-status">'+statusOptions+'</select></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="ep-start">Start (e.g. Dec 1)</label><input type="text" id="ep-start" value="'+escapeHtml(p.start)+'"></div>' +
+        '<div class="field"><label for="ep-due">Due (e.g. Dec 19)</label><input type="text" id="ep-due" required value="'+escapeHtml(p.due)+'"></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="ep-hours">Budget hours</label><input type="number" id="ep-hours" min="0" step="1" value="'+p.budgetHours+'"></div>' +
+        '<div class="field"><label for="ep-logged">Logged hours</label><input type="number" id="ep-logged" min="0" step="1" value="'+p.loggedHours+'"></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="ep-amount">Budget amount ($)</label><input type="number" id="ep-amount" min="0" step="100" value="'+p.budgetAmount+'"></div>' +
+        '<div class="field"><label for="ep-billed">Billed amount ($)</label><input type="number" id="ep-billed" min="0" step="100" value="'+p.billedAmount+'"></div>' +
+      '</div>' +
+      '<div class="modal-err" id="ep-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="ep-cancel">Cancel</button><button type="submit" class="btn btn-accent">Save changes</button></div>' +
+    '</form>'
+  );
+
+  overlay.querySelector('#ep-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#edit-project-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var name = overlay.querySelector('#ep-name').value.trim();
+    var client = overlay.querySelector('#ep-client').value.trim();
+    var due = overlay.querySelector('#ep-due').value.trim();
+    var errEl = overlay.querySelector('#ep-err');
+    if (!name || !client || !due){
+      errEl.textContent = 'Project name, client, and due date are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    var updates = {
+      name: name,
+      client: client,
+      owner: overlay.querySelector('#ep-owner').value,
+      status: overlay.querySelector('#ep-status').value,
+      start: overlay.querySelector('#ep-start').value.trim(),
+      due: due,
+      budgetHours: Math.max(0, parseInt(overlay.querySelector('#ep-hours').value,10) || 0),
+      loggedHours: Math.max(0, parseInt(overlay.querySelector('#ep-logged').value,10) || 0),
+      budgetAmount: Math.max(0, parseInt(overlay.querySelector('#ep-amount').value,10) || 0),
+      billedAmount: Math.max(0, parseInt(overlay.querySelector('#ep-billed').value,10) || 0)
+    };
+    db.collection('projects').doc(p.id).update(updates).then(function(){
+      closeModal();
+      flashToast('Project updated');
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not update project. Please try again.';
+      errEl.style.display = 'block';
+    });
+  });
+}
+
+function deleteProject(p){
+  if (!canWrite) return;
+  if (!confirm('Delete "'+p.name+'"? This cannot be undone.')) return;
+  db.collection('projects').doc(p.id).delete().then(function(){
+    flashToast('Project deleted');
+    location.hash = 'projects';
+  }).catch(function(err){
+    flashToast((err && err.message) || 'Could not delete project.');
+  });
+}
+
+function openEditTeammateModal(u){
+  if (!canWrite) return;
+  var overlay = openModal(
+    '<h2>Edit teammate</h2>' +
+    '<form id="edit-teammate-form">' +
+      '<div class="field"><label for="et-name">Full name</label><input type="text" id="et-name" required value="'+escapeHtml(u.name)+'"></div>' +
+      '<div class="field"><label for="et-role">Role</label><input type="text" id="et-role" required value="'+escapeHtml(u.role)+'"></div>' +
+      '<div class="modal-err" id="et-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="et-cancel">Cancel</button><button type="submit" class="btn btn-accent">Save changes</button></div>' +
+    '</form>'
+  );
+  overlay.querySelector('#et-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#edit-teammate-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var name = overlay.querySelector('#et-name').value.trim();
+    var role = overlay.querySelector('#et-role').value.trim();
+    var errEl = overlay.querySelector('#et-err');
+    if (!name || !role){
+      errEl.textContent = 'Name and role are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    db.collection('team').doc(u.id).update({name: name, role: role, initials: deriveInitials(name)}).then(function(){
+      closeModal();
+      flashToast('Teammate updated');
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not update teammate. Please try again.';
+      errEl.style.display = 'block';
+    });
+  });
+}
+
+function deleteTeammate(u){
+  if (!canWrite) return;
+  if (!confirm('Remove "'+u.name+'" from the team?')) return;
+  var batch = db.batch();
+  batch.delete(db.collection('team').doc(u.id));
+  batch.delete(db.collection('resourcing').doc(u.id));
+  batch.commit().then(function(){
+    flashToast(u.name + ' removed');
+  }).catch(function(err){
+    flashToast((err && err.message) || 'Could not remove teammate.');
   });
 }
 
