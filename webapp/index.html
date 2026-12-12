@@ -543,7 +543,8 @@ function avatarEl(u, size){
 // Each viewer's own timesheet lives in their private data/users/<uid>/week-<id>
 // document, enforced by Firestore security rules.
 var TS_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-var db = null, auth = null, myId = null, canWrite = false, currentUser = null;
+var db = null, auth = null, myId = null, canWrite = false, currentUser = null, isAdmin = false;
+var bootstrapped = false;
 var dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
 var loadTimedOut = false;
 var tsUnsubscribe = null;
@@ -580,6 +581,7 @@ function initData(){
     settled();
     TEAM = snap.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return a.order - b.order; });
     dataReady.team = true;
+    recomputeAccess();
     onDataChange();
   }, function(){ TEAM = []; dataReady.team = 'error'; onDataChange(); });
 
@@ -643,6 +645,37 @@ function goToWeek(monday){
   subscribeTimesheet();
 }
 
+// Admin vs member is decided by matching the signed-in Google account's email
+// against a team doc's `email` field. If the team roster is completely empty,
+// the first person to sign in is auto-added as the workspace's first admin.
+function recomputeAccess(){
+  if (!myId || !currentUser){ isAdmin = false; return; }
+  var myEmail = (currentUser.email || '').toLowerCase();
+  var mine = TEAM.find(function(t){ return t.email && t.email.toLowerCase() === myEmail; });
+  if (mine){
+    isAdmin = mine.access === 'admin';
+  } else if (dataReady.team === true && TEAM.length === 0){
+    isAdmin = true;
+    bootstrapAdmin();
+  } else {
+    isAdmin = false;
+  }
+}
+function bootstrapAdmin(){
+  if (bootstrapped || !db || !myId || !currentUser) return;
+  bootstrapped = true;
+  var name = currentUser.displayName || currentUser.email || 'You';
+  var teammate = {
+    id: myId, name: name, role: 'Admin',
+    email: (currentUser.email || '').toLowerCase(), access: 'admin',
+    initials: deriveInitials(name), order: Date.now()
+  };
+  var batch = db.batch();
+  batch.set(db.collection('team').doc(myId), teammate);
+  batch.set(db.collection('resourcing').doc(myId), {id: myId, weeks: [0,0,0,0]});
+  batch.commit().catch(function(){ bootstrapped = false; });
+}
+
 function showSignIn(){
   document.getElementById('signin-screen').style.display = 'flex';
   document.getElementById('shell').style.display = 'none';
@@ -687,7 +720,7 @@ async function bootData(){
     currentUser = user;
     if (tsUnsubscribe){ tsUnsubscribe(); tsUnsubscribe = null; }
     if (!user){
-      myId = null; canWrite = false;
+      myId = null; canWrite = false; isAdmin = false; bootstrapped = false;
       dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
       document.getElementById('signout-btn').style.display = 'none';
       showSignIn();
@@ -696,6 +729,7 @@ async function bootData(){
     hideSignIn();
     myId = user.uid;
     canWrite = true;
+    isAdmin = false;
     var name = user.displayName || user.email || 'You';
     var initials = name.split(/\s+/).map(function(w){ return w[0]; }).join('').slice(0,2).toUpperCase();
     document.getElementById('me-avatar').textContent = initials || 'Y';
@@ -759,7 +793,7 @@ function renderNav(){
   if (roleEl){
     if (!allCoreReady() && !loadTimedOut) roleEl.textContent = 'Connecting…';
     else if (dataReady.timesheet === 'local') roleEl.textContent = 'Local preview';
-    else roleEl.textContent = canWrite ? 'Can edit' : 'View only';
+    else roleEl.textContent = !canWrite ? 'View only' : (isAdmin ? 'Admin' : 'Member');
   }
 }
 
@@ -921,7 +955,7 @@ var projectDetailId = null;
 var projectDetailTab = 'overview';
 function viewProjects(){
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Projects</h1></div>' +
-    '<button type="button" class="btn btn-accent" id="new-project-btn"'+(canWrite?'':' disabled')+'>+ New project</button></div>';
+    '<button type="button" class="btn btn-accent" id="new-project-btn"'+(isAdmin?'':' disabled')+'>+ New project</button></div>';
 
   html += '<div class="tabbar" style="margin-bottom:16px;">' +
     '<button type="button" class="view-mode-btn'+(projectsViewMode==='list'?' active':'')+'" data-mode="list">Project List</button>' +
@@ -967,7 +1001,7 @@ function viewProject(id){
     '<div class="muted" style="font-size:13px;">'+escapeHtml(p.client)+' &middot; '+p.start+' – '+p.due+'</div></div>' +
     '<div style="display:flex;align-items:center;gap:8px;">' +
     '<span class="pill '+STATUS_COLOR[p.status]+'" style="font-size:12px;padding:6px 14px;">'+STATUS_LABEL[p.status]+'</span>' +
-    (canWrite ? '<button type="button" class="btn" id="edit-project-btn">Edit</button><button type="button" class="btn" id="delete-project-btn">Delete</button>' : '') +
+    (isAdmin ? '<button type="button" class="btn" id="edit-project-btn">Edit</button><button type="button" class="btn" id="delete-project-btn">Delete</button>' : '') +
     '</div></div>';
 
   html += '<div class="detail-stats panel" style="display:flex;margin-bottom:18px;">' +
@@ -1200,7 +1234,7 @@ function viewIntegrations(){
       '<div class="top"><h3 style="margin:0;">'+escapeHtml(i.name)+'</h3>' +
       '<span class="pill '+(i.connected?'ok':'done')+'">'+(i.connected?'Connected':'Not connected')+'</span></div>' +
       '<p class="muted" style="font-size:12.5px;margin:4px 0 14px;">'+escapeHtml(i.desc)+'</p>' +
-      '<button type="button" class="btn'+(i.connected?'':' btn-accent')+'" style="width:100%;" data-integration="'+escapeHtml(i.name)+'">'+(i.connected?'Disconnect':'Connect')+'</button>' +
+      '<button type="button" class="btn'+(i.connected?'':' btn-accent')+'" style="width:100%;" data-integration="'+escapeHtml(i.name)+'"'+(isAdmin?'':' disabled')+'>'+(i.connected?'Disconnect':'Connect')+'</button>' +
       '</div>';
   }).join('') + '</div>';
   html += '</div>';
@@ -1209,11 +1243,12 @@ function viewIntegrations(){
 function bindIntegrationsView(){
   document.querySelectorAll('[data-integration]').forEach(function(btn){
     btn.addEventListener('click', function(){
+      if (!isAdmin) return;
       var name = btn.getAttribute('data-integration');
       var item = INTEGRATIONS.filter(function(i){ return i.name === name; })[0];
       if (!item) return;
       item.connected = !item.connected;
-      if (canWrite && db) db.doc('settings/integrations').set({items: INTEGRATIONS}).catch(function(){});
+      if (db) db.doc('settings/integrations').set({items: INTEGRATIONS}).catch(function(){});
       flashToast(name + (item.connected ? ' connected' : ' disconnected'));
       render();
     });
@@ -1273,7 +1308,7 @@ function resCellClass(w){
 function viewResourcing(){
   var weekLabels = ['This week','Next week','Week 3','Week 4'];
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Resourcing</h1></div>' +
-    '<button type="button" class="btn btn-accent" id="new-teammate-btn"'+(canWrite?'':' disabled')+'>+ Add teammate</button></div>';
+    '<button type="button" class="btn btn-accent" id="new-teammate-btn"'+(isAdmin?'':' disabled')+'>+ Add teammate</button></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Team capacity</h2><span class="sub">% of a 40h week allocated across active projects</span></div>';
 
   var cellsHtml = '<div class="res-head">Teammate</div>' + weekLabels.map(function(w){ return '<div class="res-head">'+w+'</div>'; }).join('');
@@ -1281,7 +1316,7 @@ function viewResourcing(){
     var u = user(r.id);
     cellsHtml += '<div class="res-name" style="justify-content:space-between;">' +
       '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'+avatarEl(u,26)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(u.name)+'</span></div>' +
-      (canWrite ? '<div style="display:flex;gap:2px;flex:none;">' +
+      (isAdmin ? '<div style="display:flex;gap:2px;flex:none;">' +
         '<button type="button" class="btn" data-edit-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Edit" aria-label="Edit">✎</button>' +
         '<button type="button" class="btn" data-delete-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Remove" aria-label="Remove">×</button>' +
         '</div>' : '') +
@@ -1363,7 +1398,7 @@ function deriveInitials(name){
 }
 
 function openNewProjectModal(){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   var todayVal = isoDate(new Date());
   var ownerOptions = TEAM.length
     ? TEAM.map(function(u){ return '<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name)+'</option>'; }).join('')
@@ -1434,12 +1469,14 @@ function openNewProjectModal(){
 }
 
 function openNewTeammateModal(){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   var overlay = openModal(
     '<h2>Add teammate</h2>' +
     '<form id="new-teammate-form">' +
       '<div class="field"><label for="nt-name">Full name</label><input type="text" id="nt-name" required></div>' +
       '<div class="field"><label for="nt-role">Role</label><input type="text" id="nt-role" placeholder="e.g. Designer" required></div>' +
+      '<div class="field"><label for="nt-email">Email (for sign-in)</label><input type="text" id="nt-email" placeholder="name@bowstring.tv"></div>' +
+      '<div class="field"><label for="nt-access">Access level</label><select id="nt-access"><option value="member">Member</option><option value="admin">Admin</option></select></div>' +
       '<div class="modal-err" id="nt-err" style="display:none;"></div>' +
       '<div class="modal-actions"><button type="button" class="btn" id="nt-cancel">Cancel</button><button type="submit" class="btn btn-accent">Add teammate</button></div>' +
     '</form>'
@@ -1450,6 +1487,8 @@ function openNewTeammateModal(){
     e.preventDefault();
     var name = overlay.querySelector('#nt-name').value.trim();
     var role = overlay.querySelector('#nt-role').value.trim();
+    var email = overlay.querySelector('#nt-email').value.trim();
+    var access = overlay.querySelector('#nt-access').value;
     var errEl = overlay.querySelector('#nt-err');
     if (!name || !role){
       errEl.textContent = 'Name and role are required.';
@@ -1457,7 +1496,7 @@ function openNewTeammateModal(){
       return;
     }
     var id = 'u_' + Date.now().toString(36);
-    var teammate = {id: id, name: name, role: role, initials: deriveInitials(name), order: Date.now()};
+    var teammate = {id: id, name: name, role: role, email: email.toLowerCase(), access: access, initials: deriveInitials(name), order: Date.now()};
     var batch = db.batch();
     batch.set(db.collection('team').doc(id), teammate);
     batch.set(db.collection('resourcing').doc(id), {id: id, weeks: [0,0,0,0]});
@@ -1472,7 +1511,7 @@ function openNewTeammateModal(){
 }
 
 function openEditProjectModal(p){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   var ownerOptions = TEAM.length
     ? TEAM.map(function(u){ return '<option value="'+escapeHtml(u.id)+'"'+(u.id===p.owner?' selected':'')+'>'+escapeHtml(u.name)+'</option>'; }).join('')
     : '<option value="">No team members yet</option>';
@@ -1541,7 +1580,7 @@ function openEditProjectModal(p){
 }
 
 function deleteProject(p){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   if (!confirm('Delete "'+p.name+'"? This cannot be undone.')) return;
   db.collection('projects').doc(p.id).delete().then(function(){
     flashToast('Project deleted');
@@ -1552,12 +1591,14 @@ function deleteProject(p){
 }
 
 function openEditTeammateModal(u){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   var overlay = openModal(
     '<h2>Edit teammate</h2>' +
     '<form id="edit-teammate-form">' +
       '<div class="field"><label for="et-name">Full name</label><input type="text" id="et-name" required value="'+escapeHtml(u.name)+'"></div>' +
       '<div class="field"><label for="et-role">Role</label><input type="text" id="et-role" required value="'+escapeHtml(u.role)+'"></div>' +
+      '<div class="field"><label for="et-email">Email (for sign-in)</label><input type="text" id="et-email" placeholder="name@bowstring.tv" value="'+escapeHtml(u.email||'')+'"></div>' +
+      '<div class="field"><label for="et-access">Access level</label><select id="et-access"><option value="member"'+(u.access!=='admin'?' selected':'')+'>Member</option><option value="admin"'+(u.access==='admin'?' selected':'')+'>Admin</option></select></div>' +
       '<div class="modal-err" id="et-err" style="display:none;"></div>' +
       '<div class="modal-actions"><button type="button" class="btn" id="et-cancel">Cancel</button><button type="submit" class="btn btn-accent">Save changes</button></div>' +
     '</form>'
@@ -1567,13 +1608,15 @@ function openEditTeammateModal(u){
     e.preventDefault();
     var name = overlay.querySelector('#et-name').value.trim();
     var role = overlay.querySelector('#et-role').value.trim();
+    var email = overlay.querySelector('#et-email').value.trim();
+    var access = overlay.querySelector('#et-access').value;
     var errEl = overlay.querySelector('#et-err');
     if (!name || !role){
       errEl.textContent = 'Name and role are required.';
       errEl.style.display = 'block';
       return;
     }
-    db.collection('team').doc(u.id).update({name: name, role: role, initials: deriveInitials(name)}).then(function(){
+    db.collection('team').doc(u.id).update({name: name, role: role, email: email.toLowerCase(), access: access, initials: deriveInitials(name)}).then(function(){
       closeModal();
       flashToast('Teammate updated');
     }).catch(function(err){
@@ -1584,7 +1627,7 @@ function openEditTeammateModal(u){
 }
 
 function deleteTeammate(u){
-  if (!canWrite) return;
+  if (!isAdmin) return;
   if (!confirm('Remove "'+u.name+'" from the team?')) return;
   var batch = db.batch();
   batch.delete(db.collection('team').doc(u.id));
