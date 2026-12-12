@@ -483,6 +483,7 @@ var SEED_PROJECTS = [
 
 var STATUS_LABELS_STORY = {'todo':'To do','in-progress':'In progress','review':'In review','done':'Done'};
 var STATUS_CLASS_STORY = {'todo':'done','in-progress':'warn','review':'ok','done':'done'};
+var STATUS_ACCENT_STORY = {'todo':'var(--fg-faint)','in-progress':'var(--warn)','review':'var(--ok)','done':'var(--accent)'};
 
 // Seed: hours logged per team member, for the dashboard sparkline (last 8 weeks, team total).
 var SEED_WEEKLY_TOTALS = [212, 228, 241, 198, 256, 233, 247, 261];
@@ -1049,6 +1050,16 @@ function viewProject(id){
   } else if (projectDetailTab === 'gantt'){
     html += ganttPanel(p);
   } else {
+    var workloadCounts = ['todo','in-progress','review','done'].map(function(s){
+      return {status:s, count:p.stories.filter(function(st){return st.status===s;}).length};
+    });
+    html += '<div class="panel" style="margin-bottom:14px;"><div class="panel-head" style="margin-bottom:8px;"><h2>Workload</h2></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+      workloadCounts.map(function(w){
+        return '<span class="pill '+STATUS_CLASS_STORY[w.status]+'">'+w.count+' '+STATUS_LABELS_STORY[w.status]+'</span>';
+      }).join('') +
+      '</div></div>';
+
     html += '<div class="two-col">';
 
     html += '<div class="panel"><div class="panel-head"><h2>Stories</h2><span class="sub">'+p.stories.length+' total</span></div>';
@@ -1127,7 +1138,7 @@ function taskTrackerPanel(p, team){
           '<div style="margin-top:8px;">'+storyStatusSelect(s, ' style="width:100%;height:26px;font-size:11.5px;"')+'</div>' +
           '</div>';
       }).join('');
-      return '<div><div class="panel-head" style="margin-bottom:8px;"><h2 style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;">'+STATUS_LABELS_STORY[col]+'</h2><span class="sub">'+items.length+'</span></div>' + cards + '</div>';
+      return '<div><div style="height:3px;border-radius:2px;background:'+STATUS_ACCENT_STORY[col]+';margin-bottom:8px;"></div><div class="panel-head" style="margin-bottom:8px;"><h2 style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;">'+STATUS_LABELS_STORY[col]+'</h2><span class="sub">'+items.length+'</span></div>' + cards + '</div>';
     }).join('') + '</div>';
   } else {
     var rows = p.stories.map(function(s){
