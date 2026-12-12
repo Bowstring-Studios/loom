@@ -953,6 +953,7 @@ function projectsTable(list){
 var projectsViewMode = 'list';
 var projectDetailId = null;
 var projectDetailTab = 'overview';
+var taskTrackerViewMode = 'table';
 function viewProjects(){
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Projects</h1></div>' +
     '<button type="button" class="btn btn-accent" id="new-project-btn"'+(isAdmin?'':' disabled')+'>+ New project</button></div>';
@@ -1066,24 +1067,155 @@ function bindProjectDetailView(id){
   if (editBtn && p) editBtn.addEventListener('click', function(){ openEditProjectModal(p); });
   var delBtn = document.getElementById('delete-project-btn');
   if (delBtn && p) delBtn.addEventListener('click', function(){ deleteProject(p); });
+  if (p && projectDetailTab === 'tracker') bindTaskTrackerView(p);
+}
+
+function storyStatusSelect(s, extraAttrs){
+  return '<select class="btn" data-story-status="'+escapeHtml(s.id)+'" style="height:26px;font-size:11.5px;padding:0 6px;"'+(extraAttrs||'')+'>' +
+    ['todo','in-progress','review','done'].map(function(st){
+      return '<option value="'+st+'"'+(st===s.status?' selected':'')+'>'+STATUS_LABELS_STORY[st]+'</option>';
+    }).join('') + '</select>';
 }
 
 function taskTrackerPanel(p, team){
-  var rows = p.stories.map(function(s){
-    var a = user(s.assignee);
-    var over = s.logged > s.est;
-    return '<tr>' +
-      '<td>'+escapeHtml(s.title)+'</td>' +
-      '<td class="nowrap">'+avatarEl(a,20)+' <span style="margin-left:6px;">'+escapeHtml(a.name)+'</span></td>' +
-      '<td><span class="pill '+STATUS_CLASS_STORY[s.status]+'">'+STATUS_LABELS_STORY[s.status]+'</span></td>' +
-      '<td class="mono num">'+s.est+'h</td>' +
-      '<td class="mono num" style="'+(over?'color:var(--bad);':'')+'">'+s.logged+'h</td>' +
-      '<td class="muted">'+s.due+'</td>' +
-      '</tr>';
-  }).join('');
-  return '<div class="panel"><div class="panel-head"><h2>Task Tracker</h2><span class="sub">'+p.stories.length+' stories</span></div>' +
-    '<div class="scroll-x"><table><thead><tr><th>Story</th><th>Assignee</th><th>Status</th><th class="num">Est</th><th class="num">Logged</th><th>Due</th></tr></thead><tbody>'+rows+'</tbody></table></div>' +
+  var modeToggle = '<div class="tabbar" style="margin-bottom:12px;border-bottom:none;">' +
+    '<button type="button" class="view-mode-btn'+(taskTrackerViewMode==='table'?' active':'')+'" data-track-mode="table">Table</button>' +
+    '<button type="button" class="view-mode-btn'+(taskTrackerViewMode==='kanban'?' active':'')+'" data-track-mode="kanban">Kanban</button>' +
     '</div>';
+  var addBtn = canWrite ? '<button type="button" class="btn btn-accent" id="new-task-btn">+ Add task</button>' : '';
+  var delBtn = function(s){ return canWrite ? '<button type="button" class="btn" data-delete-story="'+escapeHtml(s.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;flex:none;" title="Remove" aria-label="Remove">×</button>' : ''; };
+
+  var body;
+  if (taskTrackerViewMode === 'kanban'){
+    var cols = ['todo','in-progress','review','done'];
+    body = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:start;">' + cols.map(function(col){
+      var items = p.stories.filter(function(s){ return s.status === col; });
+      var cards = items.map(function(s){
+        var a = user(s.assignee);
+        var over = s.logged > s.est;
+        return '<div class="panel" style="padding:10px;margin:0 0 8px;">' +
+          '<div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">' +
+          '<div style="font-size:12.5px;font-weight:500;flex:1;min-width:0;">'+escapeHtml(s.title)+'</div>' + delBtn(s) +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;margin-top:8px;">'+avatarEl(a,18)+'<span class="muted" style="font-size:11px;">'+escapeHtml(a.name)+'</span></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">' +
+          '<span class="mono'+(over?'':' muted')+'" style="font-size:11px;'+(over?'color:var(--bad);':'')+'">'+s.logged+'/'+s.est+'h &middot; '+s.due+'</span>' +
+          '</div>' +
+          '<div style="margin-top:8px;">'+storyStatusSelect(s, ' style="width:100%;height:26px;font-size:11.5px;"')+'</div>' +
+          '</div>';
+      }).join('');
+      return '<div><div class="panel-head" style="margin-bottom:8px;"><h2 style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;">'+STATUS_LABELS_STORY[col]+'</h2><span class="sub">'+items.length+'</span></div>' + cards + '</div>';
+    }).join('') + '</div>';
+  } else {
+    var rows = p.stories.map(function(s){
+      var a = user(s.assignee);
+      var over = s.logged > s.est;
+      return '<tr>' +
+        '<td>'+escapeHtml(s.title)+'</td>' +
+        '<td class="nowrap">'+avatarEl(a,20)+' <span style="margin-left:6px;">'+escapeHtml(a.name)+'</span></td>' +
+        '<td>'+storyStatusSelect(s)+'</td>' +
+        '<td class="mono num">'+s.est+'h</td>' +
+        '<td class="mono num" style="'+(over?'color:var(--bad);':'')+'">'+s.logged+'h</td>' +
+        '<td class="muted">'+s.due+'</td>' +
+        '<td class="nowrap">'+delBtn(s)+'</td>' +
+        '</tr>';
+    }).join('');
+    body = '<div class="scroll-x"><table><thead><tr><th>Story</th><th>Assignee</th><th>Status</th><th class="num">Est</th><th class="num">Logged</th><th>Due</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    if (p.stories.length === 0) body = '<p class="muted" style="margin:0;">No tasks yet.</p>';
+  }
+
+  return '<div class="panel"><div class="panel-head"><h2>Task Tracker</h2><span class="sub">'+p.stories.length+' stories</span>'+addBtn+'</div>' +
+    modeToggle + body +
+    '</div>';
+}
+
+function updateStories(p, newStories){
+  p.stories = newStories;
+  return db.collection('projects').doc(p.id).update({stories: newStories});
+}
+
+function openNewTaskModal(p){
+  if (!canWrite) return;
+  var assigneeOptions = TEAM.length
+    ? TEAM.map(function(u){ return '<option value="'+escapeHtml(u.id)+'">'+escapeHtml(u.name)+'</option>'; }).join('')
+    : '<option value="">No team members yet</option>';
+  var statusOptions = ['todo','in-progress','review','done'].map(function(s){
+    return '<option value="'+s+'">'+STATUS_LABELS_STORY[s]+'</option>';
+  }).join('');
+  var overlay = openModal(
+    '<h2>Add task</h2>' +
+    '<form id="new-task-form">' +
+      '<div class="field"><label for="nk-title">Task title</label><input type="text" id="nk-title" required></div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="nk-assignee">Assignee</label><select id="nk-assignee">'+assigneeOptions+'</select></div>' +
+        '<div class="field"><label for="nk-status">Status</label><select id="nk-status">'+statusOptions+'</select></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="nk-est">Estimate (hours)</label><input type="number" id="nk-est" min="0" step="1" value="8"></div>' +
+        '<div class="field"><label for="nk-due">Due (e.g. Dec 19)</label><input type="text" id="nk-due" required></div>' +
+      '</div>' +
+      '<div class="modal-err" id="nk-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="nk-cancel">Cancel</button><button type="submit" class="btn btn-accent">Add task</button></div>' +
+    '</form>'
+  );
+  overlay.querySelector('#nk-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#new-task-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var title = overlay.querySelector('#nk-title').value.trim();
+    var due = overlay.querySelector('#nk-due').value.trim();
+    var errEl = overlay.querySelector('#nk-err');
+    if (!title || !due){
+      errEl.textContent = 'Task title and due date are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    var story = {
+      id: 's_' + Date.now().toString(36),
+      title: title,
+      assignee: overlay.querySelector('#nk-assignee').value,
+      status: overlay.querySelector('#nk-status').value,
+      est: Math.max(0, parseInt(overlay.querySelector('#nk-est').value,10) || 0),
+      logged: 0,
+      due: due
+    };
+    updateStories(p, p.stories.concat([story])).then(function(){
+      closeModal();
+      flashToast('Task added');
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not add task. Please try again.';
+      errEl.style.display = 'block';
+    });
+  });
+}
+
+function bindTaskTrackerView(p){
+  document.querySelectorAll('[data-track-mode]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      taskTrackerViewMode = btn.getAttribute('data-track-mode');
+      render();
+    });
+  });
+  var addBtn = document.getElementById('new-task-btn');
+  if (addBtn) addBtn.addEventListener('click', function(){ openNewTaskModal(p); });
+  document.querySelectorAll('[data-story-status]').forEach(function(sel){
+    sel.addEventListener('change', function(){
+      if (!canWrite) return;
+      var id = sel.getAttribute('data-story-status');
+      var newStories = p.stories.map(function(s){
+        return s.id === id ? Object.assign({}, s, {status: sel.value}) : s;
+      });
+      updateStories(p, newStories).catch(function(){ flashToast('Could not update status'); });
+    });
+  });
+  document.querySelectorAll('[data-delete-story]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if (!canWrite) return;
+      var id = btn.getAttribute('data-delete-story');
+      if (!confirm('Remove this task?')) return;
+      var newStories = p.stories.filter(function(s){ return s.id !== id; });
+      updateStories(p, newStories).then(function(){ flashToast('Task removed'); }).catch(function(){ flashToast('Could not remove task'); });
+    });
+  });
 }
 
 var MONTH_IDX = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
