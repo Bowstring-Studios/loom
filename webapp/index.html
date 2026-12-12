@@ -233,6 +233,7 @@
   tr.row-link{cursor:pointer;}
   tr.row-link:hover td{background:var(--panel-raised);}
   .scroll-x{overflow-x:auto;}
+  .kanban-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:start;}
   .nowrap{white-space:nowrap;}
   .muted{color:var(--fg-faint);}
   .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;}
@@ -316,6 +317,8 @@
     .side-section,.sidebar-foot{display:none;}
     .main{padding-top:14px;}
     .res-grid{grid-template-columns:110px repeat(4,1fr);font-size:11px;}
+    .kanban-grid{display:flex;overflow-x:auto;gap:10px;}
+    .kanban-grid>div{min-width:220px;flex:none;}
   }
 
   .toast{
@@ -1129,7 +1132,7 @@ function taskTrackerPanel(p, team){
   var body;
   if (taskTrackerViewMode === 'kanban'){
     var cols = ['todo','in-progress','review','done'];
-    body = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:start;">' + cols.map(function(col){
+    body = '<div class="kanban-grid">' + cols.map(function(col){
       var items = p.stories.filter(function(s){ return s.status === col; });
       var cards = items.map(function(s){
         var a = user(s.assignee);
