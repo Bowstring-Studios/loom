@@ -22,33 +22,37 @@
   /* Layout: fixed left sidebar (collapses to a wrapping top rail under 760px) + scrolling main.
      Views are hash-routed: #dashboard #projects #project-<id> #time #resourcing #billing #integrations */
   :root{
-    /* Light-first, Linear-leaning palette: near-neutral paper ground, a
-       single muted ink accent, color used only to carry status/meaning. */
-    --bg:#f6f5f1;
+    /* Steep-leaning palette: crisp white ground, true-black ink, a single
+       cool accent, color used only to carry status/meaning. */
+    --bg:#ffffff;
     --panel:#ffffff;
-    --panel-raised:#efeeea;
-    --panel-raised-2:#e4e2db;
-    --border:rgba(20,18,14,.09);
-    --border-soft:rgba(20,18,14,.055);
-    --fg:#1c1b17;
-    --fg-dim:#5c5a52;
-    --fg-faint:#8a8780;
-    --accent:#3f6659;
-    --accent-deep:#2f4f45;
+    --panel-raised:#f6f7f9;
+    --panel-raised-2:#eceef2;
+    --border:rgba(10,10,12,.09);
+    --border-soft:rgba(10,10,12,.055);
+    --fg:#0b0b0d;
+    --fg-dim:#56585f;
+    --fg-faint:#8d8f96;
+    --accent:#3b5bdb;
+    --accent-deep:#2c46b0;
     --accent-ink:#ffffff;
     --accent2:#5a6678;
-    --ok:#3f7a52;
-    --ok-bg:rgba(63,122,82,.12);
-    --warn:#92670f;
-    --warn-bg:rgba(146,103,15,.12);
-    --bad:#9c4335;
-    --bad-bg:rgba(156,67,53,.12);
+    --ok:#1f9d55;
+    --ok-bg:rgba(31,157,85,.12);
+    --warn:#d98a1b;
+    --warn-bg:rgba(217,138,27,.12);
+    --bad:#e0453c;
+    --bad-bg:rgba(224,69,60,.12);
     --font-display:'Inter',system-ui,sans-serif;
     --font-body:'Inter',system-ui,sans-serif;
     --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-    --shadow-xs:0 1px 2px rgba(20,18,14,.05);
-    --shadow-sm:0 1px 2px rgba(20,18,14,.04), 0 2px 8px rgba(20,18,14,.05);
-    --shadow-md:0 4px 16px rgba(20,18,14,.09);
+    --shadow-xs:0 1px 2px rgba(10,10,12,.05);
+    --shadow-sm:0 1px 2px rgba(10,10,12,.04), 0 2px 8px rgba(10,10,12,.05);
+    --shadow-md:0 4px 16px rgba(10,10,12,.09);
+    --gradient-wash:
+      radial-gradient(640px circle at 6% -6%, rgba(59,91,219,.07), transparent 60%),
+      radial-gradient(560px circle at 100% 0%, rgba(31,157,85,.06), transparent 55%),
+      radial-gradient(520px circle at 92% 100%, rgba(224,69,60,.05), transparent 55%);
     color-scheme:light;
   }
   @media (prefers-color-scheme: dark){
@@ -56,13 +60,14 @@
       --bg:#0b0b0a; --panel:#141412; --panel-raised:#1c1c19; --panel-raised-2:#262622;
       --border:rgba(255,255,255,.07); --border-soft:rgba(255,255,255,.045);
       --fg:#eae8e2; --fg-dim:#9c9a92; --fg-faint:#6a6862;
-      --accent:#5e8577; --accent-deep:#44685c; --accent-ink:#ffffff; --accent2:#8b96a8;
-      --ok:#6a9a74; --ok-bg:rgba(106,154,116,.14);
-      --warn:#b58a4a; --warn-bg:rgba(181,138,74,.14);
-      --bad:#ad5c4e; --bad-bg:rgba(173,92,78,.14);
+      --accent:#6e8df0; --accent-deep:#4a63c9; --accent-ink:#ffffff; --accent2:#8b96a8;
+      --ok:#4cbf7a; --ok-bg:rgba(76,191,122,.14);
+      --warn:#e0a233; --warn-bg:rgba(224,162,51,.14);
+      --bad:#f0695d; --bad-bg:rgba(240,105,93,.14);
       --shadow-xs:0 1px 2px rgba(0,0,0,.25);
       --shadow-sm:0 1px 2px rgba(0,0,0,.25), 0 2px 10px rgba(0,0,0,.22);
       --shadow-md:0 4px 20px rgba(0,0,0,.38);
+      --gradient-wash:none;
       color-scheme:dark;
     }
   }
@@ -70,19 +75,20 @@
     --bg:#0b0b0a; --panel:#141412; --panel-raised:#1c1c19; --panel-raised-2:#262622;
     --border:rgba(255,255,255,.07); --border-soft:rgba(255,255,255,.045);
     --fg:#eae8e2; --fg-dim:#9c9a92; --fg-faint:#6a6862;
-    --accent:#5e8577; --accent-deep:#44685c; --accent-ink:#ffffff; --accent2:#8b96a8;
-    --ok:#6a9a74; --ok-bg:rgba(106,154,116,.14);
-    --warn:#b58a4a; --warn-bg:rgba(181,138,74,.14);
-    --bad:#ad5c4e; --bad-bg:rgba(173,92,78,.14);
+    --accent:#6e8df0; --accent-deep:#4a63c9; --accent-ink:#ffffff; --accent2:#8b96a8;
+    --ok:#4cbf7a; --ok-bg:rgba(76,191,122,.14);
+    --warn:#e0a233; --warn-bg:rgba(224,162,51,.14);
+    --bad:#f0695d; --bad-bg:rgba(240,105,93,.14);
     --shadow-xs:0 1px 2px rgba(0,0,0,.25);
     --shadow-sm:0 1px 2px rgba(0,0,0,.25), 0 2px 10px rgba(0,0,0,.22);
     --shadow-md:0 4px 20px rgba(0,0,0,.38);
+    --gradient-wash:none;
     color-scheme:dark;
   }
   *{box-sizing:border-box;}
   html,body{height:100%;}
   body{
-    margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);
+    margin:0;background:var(--bg);background-image:var(--gradient-wash,none);background-attachment:fixed;color:var(--fg);font-family:var(--font-body);
     font-size:13px;line-height:1.5;
   }
   a{color:inherit;text-decoration:none;}
