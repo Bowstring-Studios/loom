@@ -578,6 +578,8 @@ var bootstrapped = false;
 var dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
 var loadTimedOut = false;
 var tsUnsubscribe = null;
+var onboardingShownThisSession = false;
+var onboardingStepIndex = 0;
 
 function mondayOf(d){
   var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -752,6 +754,7 @@ async function bootData(){
     if (!user){
       myId = null; canWrite = false; isAdmin = false; bootstrapped = false;
       dataReady = {team:false, projects:false, resourcing:false, stats:false, timesheet:false};
+      onboardingShownThisSession = false;
       document.getElementById('signout-btn').style.display = 'none';
       showSignIn();
       return;
@@ -1512,6 +1515,7 @@ function render(){
   renderNav();
   var main = document.getElementById('main');
   if (!allCoreReady() && !loadTimedOut){ main.innerHTML = loadingHtml(); return; }
+  maybeShowOnboarding();
   var route = currentRoute();
   if (route.view === 'dashboard') main.innerHTML = viewDashboard();
   else if (route.view === 'projects') { main.innerHTML = viewProjects(); bindProjectsView(); }
@@ -1560,6 +1564,70 @@ function openModal(innerHtml){
   document.body.appendChild(overlay);
   document.addEventListener('keydown', modalEscHandler);
   return overlay;
+}
+
+// ================= Onboarding =================
+var ONBOARDING_STEPS = [
+  {
+    icon:'<svg width="20" height="20" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="6" height="6" rx="1.3" stroke="currentColor" stroke-width="1.4"/><rect x="8.5" y="1.5" width="6" height="4" rx="1.3" stroke="currentColor" stroke-width="1.4"/><rect x="8.5" y="7" width="6" height="7.5" rx="1.3" stroke="currentColor" stroke-width="1.4"/><rect x="1.5" y="9" width="6" height="5.5" rx="1.3" stroke="currentColor" stroke-width="1.4"/></svg>',
+    title:'Welcome to Loom',
+    body:'Loom is Bowstring\'s shared workspace for projects, time, and resourcing — everyone sees the same live data, so there\'s no more reconciling spreadsheet versions.'
+  },
+  {
+    icon:'<svg width="20" height="20" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8L10.4 9.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    title:'Track your time',
+    body:'Log hours against your projects each week from the Time tab. Your weekly timesheet is private to you alone.'
+  },
+  {
+    icon:'<svg width="20" height="20" viewBox="0 0 16 16" fill="none"><path d="M1.5 4.5C1.5 3.4 2.4 2.5 3.5 2.5H6L7.5 4.5H12.5C13.6 4.5 14.5 5.4 14.5 6.5V11.5C14.5 12.6 13.6 13.5 12.5 13.5H3.5C2.4 13.5 1.5 12.6 1.5 11.5V4.5Z" stroke="currentColor" stroke-width="1.4"/></svg>',
+    title:'Projects & tasks',
+    body:'Every project tracks budget, stories, and a Gantt timeline. Open its Task Tracker to switch between a Table and a Kanban board.'
+  },
+  {
+    icon:'<svg width="20" height="20" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="5" r="2.1" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="6.3" r="1.7" stroke="currentColor" stroke-width="1.4"/><path d="M1.6 13.2c.4-2.6 2-4 3.9-4s3.5 1.4 3.9 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M9.7 9.7c1.7.2 2.9 1.4 3.2 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    title:'Team & resourcing',
+    body:'Resourcing shows the team\'s capacity for the next few weeks, and Billing keeps invoices and budget status in one place.'
+  }
+];
+
+function maybeShowOnboarding(){
+  if (!myId || onboardingShownThisSession) return;
+  onboardingShownThisSession = true;
+  var key = 'loom-onboarded-' + myId;
+  try { if (localStorage.getItem(key)) return; } catch(e){}
+  onboardingStepIndex = 0;
+  renderOnboardingStep();
+}
+
+function finishOnboarding(){
+  if (myId){ try { localStorage.setItem('loom-onboarded-' + myId, '1'); } catch(e){} }
+  closeModal();
+}
+
+function renderOnboardingStep(){
+  var step = ONBOARDING_STEPS[onboardingStepIndex];
+  var isLast = onboardingStepIndex === ONBOARDING_STEPS.length - 1;
+  var dots = ONBOARDING_STEPS.map(function(_, i){
+    return '<span style="width:6px;height:6px;border-radius:50%;display:inline-block;background:'+(i===onboardingStepIndex?'var(--accent)':'var(--panel-raised-2)')+';"></span>';
+  }).join('');
+  var overlay = openModal(
+    '<div style="text-align:center;padding:4px 2px 2px;">' +
+      '<div style="width:48px;height:48px;border-radius:12px;background:var(--panel-raised);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;color:var(--accent);">'+step.icon+'</div>' +
+      '<h2 style="margin-bottom:8px;">'+step.title+'</h2>' +
+      '<p class="muted" style="font-size:12.5px;line-height:1.6;margin:0 0 20px;">'+step.body+'</p>' +
+      '<div style="display:flex;justify-content:center;gap:6px;margin-bottom:20px;">'+dots+'</div>' +
+      '<div style="display:flex;justify-content:space-between;gap:10px;">' +
+        '<button type="button" class="btn" id="ob-skip">Skip</button>' +
+        '<button type="button" class="btn btn-accent" id="ob-next">'+(isLast ? 'Get started' : 'Next')+'</button>' +
+      '</div>' +
+    '</div>'
+  );
+  overlay.querySelector('#ob-skip').addEventListener('click', finishOnboarding);
+  overlay.querySelector('#ob-next').addEventListener('click', function(){
+    if (isLast){ finishOnboarding(); return; }
+    onboardingStepIndex++;
+    renderOnboardingStep();
+  });
 }
 function dateInputToShortLabel(val){
   var parts = val.split('-');
