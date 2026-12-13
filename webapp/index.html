@@ -278,6 +278,8 @@
   .res-cell.good{background:var(--ok-bg);color:var(--ok);}
   .res-cell.high{background:var(--warn-bg);color:var(--warn);}
   .res-cell.over{background:var(--bad-bg);color:var(--bad);}
+  input.res-cell{border:none;width:100%;cursor:text;}
+  input.res-cell:focus{outline:1.5px solid var(--accent);outline-offset:0;}
 
   /* ---------- Project detail ---------- */
   .detail-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px;}
@@ -782,7 +784,9 @@ function scheduleTimesheetSave(){
   var weekId = isoDate(currentWeekMonday);
   clearTimeout(tsSaveTimer);
   tsSaveTimer = setTimeout(function(){
-    db.collection('data/users/'+myId).doc('week-'+weekId).update({rows: TIMESHEET.rows, weekLabel: TIMESHEET.weekLabel}).catch(function(){});
+    db.collection('data/users/'+myId).doc('week-'+weekId).set({rows: TIMESHEET.rows, weekLabel: TIMESHEET.weekLabel}, {merge:true}).catch(function(){
+      flashToast('Could not save your hours — check your connection');
+    });
   }, 700);
 }
 
@@ -1326,9 +1330,11 @@ function viewTime(){
     '</div></div>';
 
   var readOnly = !canWrite;
-  html += '<div class="panel"><div class="panel-head"><h2>My timesheet</h2><span class="sub">'+grandTotal+'h logged this week'+(readOnly?' · view only':'')+'</span></div>';
+  html += '<div class="panel"><div class="panel-head"><h2>My timesheet</h2><span class="sub">'+grandTotal+'h logged this week'+(readOnly?' · view only':'')+'</span>'+(readOnly?'':'<button type="button" class="btn" id="add-ts-row-btn">+ Add project</button>')+'</div>';
   if (readOnly){
     html += '<p class="muted" style="margin-top:-6px;font-size:12px;">Sign in with write access to edit and save your hours.</p>';
+  } else if (TIMESHEET.rows.length === 0){
+    html += '<p class="muted" style="margin-top:-6px;font-size:12px;">No projects on your timesheet yet — add one to start logging hours.</p>';
   }
   html += '<div class="scroll-x"><table class="ts-table"><thead><tr><th>Project / story</th>' +
     days.map(function(d){ return '<th>'+d+'</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>';
@@ -1390,8 +1396,49 @@ function bindTimeView(){
     flashToast('Timesheet submitted for approval');
     if (myId && canWrite){
       var weekId = isoDate(currentWeekMonday);
-      db.collection('data/users/'+myId).doc('week-'+weekId).update({submittedAt: new Date().toISOString()}).catch(function(){});
+      db.collection('data/users/'+myId).doc('week-'+weekId).set({rows: TIMESHEET.rows, weekLabel: TIMESHEET.weekLabel, submittedAt: new Date().toISOString()}, {merge:true}).catch(function(){});
     }
+  });
+  var addRowBtn = document.getElementById('add-ts-row-btn');
+  if (addRowBtn) addRowBtn.addEventListener('click', openAddTimesheetRowModal);
+}
+
+function openAddTimesheetRowModal(){
+  if (!canWrite) return;
+  var active = PROJECTS.filter(function(p){ return p.status !== 'completed'; });
+  var projectOptions = active.length
+    ? active.map(function(p){ return '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+'</option>'; }).join('')
+    : '<option value="">No active projects yet</option>';
+
+  var overlay = openModal(
+    '<h2>Add project to timesheet</h2>' +
+    '<form id="new-ts-row-form">' +
+      '<div class="field"><label for="tsr-project">Project</label><select id="tsr-project">'+projectOptions+'</select></div>' +
+      '<div class="field"><label for="tsr-story">Task / story</label><input type="text" id="tsr-story" placeholder="e.g. Design review" required></div>' +
+      '<div class="modal-err" id="tsr-err" style="display:none;"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" id="tsr-cancel">Cancel</button><button type="submit" class="btn btn-accent">Add</button></div>' +
+    '</form>'
+  );
+  overlay.querySelector('#tsr-cancel').addEventListener('click', closeModal);
+  overlay.querySelector('#new-ts-row-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var story = overlay.querySelector('#tsr-story').value.trim();
+    var errEl = overlay.querySelector('#tsr-err');
+    if (!story){
+      errEl.textContent = 'Task / story is required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    var projectId = overlay.querySelector('#tsr-project').value;
+    TIMESHEET.rows.push({project: projectId, story: story, hours:[0,0,0,0,0,0,0]});
+    var weekId = isoDate(currentWeekMonday);
+    db.collection('data/users/'+myId).doc('week-'+weekId).set({rows: TIMESHEET.rows, weekLabel: TIMESHEET.weekLabel}, {merge:true}).then(function(){
+      closeModal();
+      onDataChange();
+    }).catch(function(err){
+      errEl.textContent = (err && err.message) || 'Could not add row. Please try again.';
+      errEl.style.display = 'block';
+    });
   });
 }
 
@@ -1500,8 +1547,9 @@ function viewResourcing(){
         '<button type="button" class="btn" data-delete-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Remove" aria-label="Remove">×</button>' +
         '</div>' : '') +
       '</div>';
-    cellsHtml += r.weeks.map(function(w){
-      return '<div class="res-cell '+resCellClass(w)+'">'+w+'%</div>';
+    cellsHtml += r.weeks.map(function(w, wi){
+      if (!isAdmin) return '<div class="res-cell '+resCellClass(w)+'">'+w+'%</div>';
+      return '<input type="number" class="res-cell res-input '+resCellClass(w)+'" min="0" max="999" step="5" value="'+w+'" data-rid="'+escapeHtml(r.id)+'" data-week="'+wi+'">';
     }).join('');
   });
   html += '<div class="res-grid">'+cellsHtml+'</div>';
@@ -1541,6 +1589,22 @@ function bindResourcingView(){
   document.querySelectorAll('[data-delete-teammate]').forEach(function(btn){
     btn.addEventListener('click', function(){
       deleteTeammate(user(btn.getAttribute('data-delete-teammate')));
+    });
+  });
+  document.querySelectorAll('.res-input').forEach(function(inp){
+    inp.addEventListener('change', function(){
+      var rid = inp.getAttribute('data-rid');
+      var wi = parseInt(inp.getAttribute('data-week'),10);
+      var v = Math.max(0, parseInt(inp.value,10) || 0);
+      inp.value = v;
+      var r = RESOURCING.filter(function(x){ return x.id === rid; })[0];
+      if (!r) return;
+      var newWeeks = r.weeks.slice();
+      newWeeks[wi] = v;
+      inp.className = 'res-cell res-input ' + resCellClass(v);
+      db.collection('resourcing').doc(rid).update({weeks: newWeeks}).catch(function(){
+        flashToast('Could not save — check your connection');
+      });
     });
   });
 }
