@@ -1465,12 +1465,14 @@ var SEED_INTEGRATIONS = [
 function viewIntegrations(){
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Integrations</h1></div></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Connected apps</h2><span class="sub">'+INTEGRATIONS.filter(function(i){return i.connected;}).length+' of '+INTEGRATIONS.length+' connected</span></div>';
-  html += '<p class="muted" style="margin:-4px 0 16px;font-size:12.5px;">Connect/Disconnect toggles this workspace\'s integration status, shared with your team &mdash; none of these are actually wired up to a real third-party API yet.</p>';
+  html += '<p class="muted" style="margin:-4px 0 16px;font-size:12.5px;">Connect/Disconnect toggles this workspace\'s integration status, shared with your team. Slack is wired up to a real channel &mdash; the rest are still placeholders, not yet wired up to a real third-party API.</p>';
   html += '<div class="cards">' + INTEGRATIONS.map(function(i){
+    var isSlack = i.name === 'Slack';
     return '<div class="pcard" style="cursor:default;">' +
       '<div class="top"><h3 style="margin:0;">'+escapeHtml(i.name)+'</h3>' +
       '<span class="pill '+(i.connected?'ok':'done')+'">'+(i.connected?'Connected':'Not connected')+'</span></div>' +
       '<p class="muted" style="font-size:12.5px;margin:4px 0 14px;">'+escapeHtml(i.desc)+'</p>' +
+      (isSlack && i.connected ? '<button type="button" class="btn" style="width:100%;margin-bottom:8px;" data-slack-test="1">Send test message</button>' : '') +
       '<button type="button" class="btn'+(i.connected?'':' btn-accent')+'" style="width:100%;" data-integration="'+escapeHtml(i.name)+'"'+(isAdmin?'':' disabled')+'>'+(i.connected?'Disconnect':'Connect')+'</button>' +
       '</div>';
   }).join('') + '</div>';
@@ -1478,6 +1480,23 @@ function viewIntegrations(){
   return html;
 }
 function bindIntegrationsView(){
+  var slackTestBtn = document.querySelector('[data-slack-test]');
+  if (slackTestBtn) {
+    slackTestBtn.addEventListener('click', function(){
+      slackTestBtn.disabled = true;
+      slackTestBtn.textContent = 'Sending…';
+      fetch('/api/slack-notify', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text: 'Test message from Loom’s Integrations page — Slack is wired up and working.'})
+      }).then(function(r){ return r.json().then(function(j){ return {ok: r.ok, body: j}; }); })
+        .then(function(res){
+          flashToast(res.ok ? 'Sent to #kantata_mavenlink_project' : 'Failed: ' + (res.body.error || 'unknown error'));
+        })
+        .catch(function(){ flashToast('Failed to reach Slack'); })
+        .finally(function(){ slackTestBtn.disabled = false; slackTestBtn.textContent = 'Send test message'; });
+    });
+  }
   document.querySelectorAll('[data-integration]').forEach(function(btn){
     btn.addEventListener('click', function(){
       if (!isAdmin) return;
