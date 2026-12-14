@@ -51,9 +51,7 @@
     --shadow-xs:0 1px 2px rgba(30,25,15,.05);
     --shadow-sm:0 1px 2px rgba(30,25,15,.04), 0 2px 10px rgba(30,25,15,.06);
     --shadow-md:0 10px 34px rgba(30,25,15,.1);
-    --gradient-wash:
-      radial-gradient(1400px circle at 10% 0%, rgba(255,224,160,.55), transparent 65%),
-      linear-gradient(170deg, #c3a8c4 0%, #ddab85 30%, #efc98f 55%, #e3b67d 80%, #d7a265 100%);
+    --bg-image:url('img/sunset-bg.jpg');
     color-scheme:light;
   }
   @media (prefers-color-scheme: dark){
@@ -68,7 +66,7 @@
       --shadow-xs:0 1px 2px rgba(0,0,0,.25);
       --shadow-sm:0 1px 2px rgba(0,0,0,.25), 0 2px 10px rgba(0,0,0,.22);
       --shadow-md:0 4px 20px rgba(0,0,0,.38);
-      --gradient-wash:none;
+      --bg-image:none;
       color-scheme:dark;
     }
   }
@@ -83,13 +81,13 @@
     --shadow-xs:0 1px 2px rgba(0,0,0,.25);
     --shadow-sm:0 1px 2px rgba(0,0,0,.25), 0 2px 10px rgba(0,0,0,.22);
     --shadow-md:0 4px 20px rgba(0,0,0,.38);
-    --gradient-wash:none;
+    --bg-image:none;
     color-scheme:dark;
   }
   *{box-sizing:border-box;}
   html,body{height:100%;}
   body{
-    margin:0;background:var(--bg);background-image:var(--gradient-wash,none);background-attachment:fixed;color:var(--fg);font-family:var(--font-body);
+    margin:0;background:var(--bg) var(--bg-image,none) center/cover no-repeat fixed;color:var(--fg);font-family:var(--font-body);
     font-size:13px;line-height:1.5;
   }
   a{color:inherit;text-decoration:none;}
