@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loom — What's New</title>
+<style>
+  :root{
+    --bg:#ffffff; --panel:#ffffff; --panel-raised:#f6f7f9; --panel-raised-2:#eceef2;
+    --border:rgba(10,10,12,.09); --border-soft:rgba(10,10,12,.055);
+    --fg:#0b0b0d; --fg-dim:#56585f; --fg-faint:#8d8f96;
+    --accent:#3b5bdb; --accent-deep:#2c46b0; --accent-ink:#ffffff;
+    --ok:#1f9d55; --ok-bg:rgba(31,157,85,.12);
+    --warn:#d98a1b; --warn-bg:rgba(217,138,27,.12);
+    --shadow-sm:0 1px 2px rgba(10,10,12,.04), 0 2px 8px rgba(10,10,12,.05);
+    --shadow-md:0 4px 16px rgba(10,10,12,.09);
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);
+    font-size:14px;line-height:1.55;
+  }
+  canvas#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;}
+  .wrap{max-width:760px;margin:0 auto;padding:56px 24px 80px;}
+  .eyebrow{color:var(--accent);font-weight:650;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px;}
+  h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;}
+  .lede{color:var(--fg-dim);font-size:15.5px;max-width:560px;margin:0 0 28px;}
+  .cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:48px;}
+  .btn{
+    appearance:none;border:1px solid var(--border);background:var(--panel);color:var(--fg);
+    border-radius:4px;padding:10px 18px;font-size:13.5px;font-weight:600;font-family:var(--font);
+    text-decoration:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+    box-shadow:var(--shadow-sm);
+  }
+  .btn-accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+  h2{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-faint);margin:0 0 16px;}
+  section{margin-bottom:44px;}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--border-soft);border:1px solid var(--border);border-radius:6px;overflow:hidden;box-shadow:var(--shadow-sm);}
+  @media (max-width:640px){.grid{grid-template-columns:1fr;}}
+  .card{background:var(--panel);padding:16px 18px;}
+  .card h3{font-size:13.5px;font-weight:650;margin:0 0 4px;}
+  .card p{font-size:12.5px;color:var(--fg-dim);margin:0;}
+  .check-list{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;box-shadow:var(--shadow-sm);}
+  .check-list li{
+    display:flex;gap:10px;align-items:flex-start;padding:13px 16px;
+    border-bottom:1px solid var(--border-soft);font-size:13.5px;
+  }
+  .check-list li:last-child{border-bottom:none;}
+  .check-list .num{
+    flex:none;width:20px;height:20px;border-radius:4px;background:var(--panel-raised);
+    color:var(--fg-dim);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    margin-top:1px;
+  }
+  .check-list b{font-weight:650;}
+  .check-list span.sub{display:block;color:var(--fg-dim);font-size:12px;margin-top:2px;}
+  .feedback{
+    border:1px solid var(--border);border-radius:6px;padding:20px 22px;background:var(--panel-raised);
+    display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+  }
+  .feedback p{margin:0;font-size:13.5px;color:var(--fg-dim);max-width:380px;}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ok);background:var(--ok-bg);padding:4px 10px;border-radius:100px;margin-bottom:14px;}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+  footer{color:var(--fg-faint);font-size:12px;margin-top:60px;}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="wrap">
+  <div class="eyebrow">Loom</div>
+  <span class="pill">Live on a real backend</span>
+  <h1>Loom is ready to try 🎉</h1>
+  <p class="lede">Projects, time tracking, resourcing, billing and integrations now run on a shared, real-time Firebase backend instead of demo data — everyone sees the same workspace, live.</p>
+  <div class="cta-row">
+    <a class="btn btn-accent" href="https://loom-five-gamma.vercel.app" target="_blank" rel="noopener">Open Loom →</a>
+    <a class="btn" href="#test-it">What to test</a>
+    <a class="btn" href="#feedback">Give feedback</a>
+  </div>
+
+  <section>
+    <h2>What's done</h2>
+    <div class="grid">
+      <div class="card"><h3>Projects</h3><p>Create, edit and track projects with budgets, due dates and a live Gantt timeline.</p></div>
+      <div class="card"><h3>Task Tracker</h3><p>Table and Kanban views, inline status changes, per-project workload summary.</p></div>
+      <div class="card"><h3>Time tracking</h3><p>Log hours per project each week and submit your timesheet for approval.</p></div>
+      <div class="card"><h3>Resourcing</h3><p>See and edit team capacity across the next four weeks.</p></div>
+      <div class="card"><h3>Billing</h3><p>Invoice status, outstanding balances and budget consumption at a glance.</p></div>
+      <div class="card"><h3>Integrations</h3><p>Connect/disconnect toggles for Slack, QuickBooks, Drive and more.</p></div>
+      <div class="card"><h3>Roles</h3><p>Admin vs. member permissions — only admins manage projects, team and integrations.</p></div>
+      <div class="card"><h3>Mobile + onboarding</h3><p>Fully responsive, plus a 4-step walkthrough for first-time sign-ins.</p></div>
+    </div>
+  </section>
+
+  <section id="test-it">
+    <h2>What to test</h2>
+    <ul class="check-list">
+      <li><span class="num">1</span><div><b>Sign in</b> with your <code>@bowstring.tv</code> Google account.<span class="sub">First-timers get a short walkthrough of the app.</span></div></li>
+      <li><span class="num">2</span><div><b>Create a project</b> from the Projects tab, then open it and add a task.<span class="sub">Try switching between the Table and Kanban views.</span></div></li>
+      <li><span class="num">3</span><div><b>Log some time</b> on the Time tab.<span class="sub">Use "+ Add project" to start a new row if nothing shows up yet.</span></div></li>
+      <li><span class="num">4</span><div><b>Check Resourcing</b> and edit a capacity percentage.</div></li>
+      <li><span class="num">5</span><div><b>Try it on your phone</b> — the nav, Kanban board and modals are all touch-friendly.</div></li>
+      <li><span class="num">6</span><div><b>Poke at anything that feels off</b> — copy, layout, a button that doesn't do what you expect.</div></li>
+    </ul>
+  </section>
+
+  <section id="feedback">
+    <h2>Feedback</h2>
+    <div class="feedback">
+      <p>Found a bug, or something feel off? Message Arushi directly — screenshots and "this felt confusing" notes are just as useful as bug reports.</p>
+      <a class="btn btn-accent" href="mailto:arushi.mittal@bowstring.tv?subject=Loom%20feedback">Email feedback</a>
+    </div>
+  </section>
+
+  <footer>Built by Bowstring Studios. This page is a snapshot — Loom keeps shipping.</footer>
+</div>
+
+<script>
+(function(){
+  var canvas = document.getElementById('confetti');
+  var ctx = canvas.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function resize(){
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  var colors = ['#3b5bdb','#1f9d55','#d98a1b','#e0453c','#0b0b0d'];
+  var pieces = [];
+  var count = window.innerWidth < 640 ? 90 : 160;
+  for (var i=0;i<count;i++){
+    pieces.push({
+      x: Math.random()*window.innerWidth,
+      y: -20 - Math.random()*window.innerHeight*0.5,
+      w: 5 + Math.random()*5,
+      h: 8 + Math.random()*6,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      rot: Math.random()*Math.PI*2,
+      vRot: (Math.random()-0.5)*0.2,
+      vy: 2 + Math.random()*2.5,
+      vx: (Math.random()-0.5)*1.5,
+      drift: Math.random()*Math.PI*2
+    });
+  }
+
+  var start = null;
+  var duration = 4200;
+  function frame(ts){
+    if (!start) start = ts;
+    var elapsed = ts - start;
+    ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+    pieces.forEach(function(p){
+      p.y += p.vy;
+      p.x += p.vx + Math.sin((elapsed/600)+p.drift)*0.6;
+      p.rot += p.vRot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = elapsed > duration-800 ? Math.max(0,(duration-elapsed)/800) : 1;
+      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+      ctx.restore();
+    });
+    if (elapsed < duration){
+      requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      canvas.style.display = 'none';
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
