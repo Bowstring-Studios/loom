@@ -115,24 +115,23 @@
   .brand:hover{background:var(--panel-raised);}
   .brand-icon{width:30px;height:30px;border-radius:9px;background:var(--fg);display:flex;align-items:center;justify-content:center;flex:none;}
   .brand-text{display:flex;flex-direction:column;line-height:1.2;min-width:0;flex:1;}
-  .brand-text .product{font-family:var(--font-display);font-weight:600;font-size:14.5px;letter-spacing:0;}
+  .brand-text .product{font-family:var(--font-body);font-weight:700;font-size:14.5px;letter-spacing:-.01em;}
   .brand-text .maker{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--fg-faint);margin-top:1px;}
   .maker b{color:var(--fg-dim);font-weight:600;}
   .brand .chev{flex:none;color:var(--fg-faint);}
 
-  nav.primary{display:flex;flex-direction:column;gap:1px;margin-bottom:16px;}
+  nav.primary{display:flex;flex-direction:column;gap:2px;margin-bottom:16px;}
   .nav-item{
-    position:relative;display:flex;align-items:center;gap:8px;padding:5px 8px 5px 10px;border-radius:8px;
+    position:relative;display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:12px;
     color:var(--fg-dim);font-size:13px;font-weight:450;cursor:pointer;border:none;background:transparent;
     width:100%;text-align:left;
   }
+  .nav-icon{flex:none;width:24px;height:24px;border-radius:7px;background:var(--panel-raised);display:flex;align-items:center;justify-content:center;transition:background .12s;}
   .nav-item svg{flex:none;opacity:.75;width:14px;height:14px;}
   .nav-item:hover{background:var(--panel-raised);color:var(--fg);}
-  .nav-item.active{background:var(--panel-raised-2);color:var(--fg);font-weight:600;}
-  .nav-item.active::before{
-    content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
-    width:2px;height:14px;background:var(--fg);
-  }
+  .nav-item.active{background:var(--panel-raised-2);color:var(--fg);font-weight:600;box-shadow:var(--shadow-xs);}
+  .nav-item.active .nav-icon{background:var(--fg);}
+  .nav-item.active .nav-icon svg{opacity:1;color:var(--panel);}
   .nav-item.active svg{opacity:1;}
 
   .side-section{margin-top:8px;}
@@ -173,11 +172,13 @@
   .crumb{font-size:11.5px;color:var(--fg-faint);margin-bottom:3px;}
   .crumb a:hover{color:var(--fg);}
   .search{
-    display:flex;align-items:center;gap:7px;background:var(--panel-raised);border:1px solid var(--border);
-    border-radius:100px;padding:6px 12px;min-width:190px;
+    display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--border);
+    border-radius:100px;padding:6px 7px 6px 14px;min-width:260px;box-shadow:var(--shadow-sm);
   }
   .search input{background:none;border:none;color:var(--fg);font-size:12.5px;outline:none;width:100%;}
   .search input::placeholder{color:var(--fg-faint);}
+  .search .kbd{flex:none;font-size:10.5px;color:var(--fg-faint);background:var(--panel-raised);border:1px solid var(--border);border-radius:100px;padding:3px 9px;font-family:var(--font-body);}
+  .lede{font-size:12.5px;color:var(--fg-dim);margin:2px 0 0;}
   .btn{
     appearance:none;cursor:pointer;border:1px solid var(--border);border-radius:100px;padding:0 14px;
     height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -833,7 +834,7 @@ function renderNav(){
   var el = document.getElementById('primary-nav');
   el.innerHTML = NAV.map(function(n){
     var active = route.view === n.id;
-    return '<a href="#'+n.id+'" class="nav-item'+(active?' active':'')+'">'+n.icon+'<span>'+n.label+'</span></a>';
+    return '<a href="#'+n.id+'" class="nav-item'+(active?' active':'')+'"><span class="nav-icon">'+n.icon+'</span><span>'+n.label+'</span></a>';
   }).join('');
 
   var side = document.getElementById('side-projects');
@@ -866,8 +867,8 @@ function viewDashboard(){
   ];
 
   var html = '';
-  html += '<div class="topbar"><div><div class="crumb">Loom</div><h1>Dashboard</h1></div>' +
-    '<div class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M11 11L14.5 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input placeholder="Search projects, people..." id="dash-search"></div></div>';
+  html += '<div class="topbar"><div><div class="crumb">Loom</div><h1>Dashboard</h1><p class="lede">Your projects, time, and team — all in one place.</p></div>' +
+    '<div class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M11 11L14.5 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input placeholder="Search projects, people..." id="dash-search"><span class="kbd">⌘ + K</span></div></div>';
 
   html += '<div class="grid-kpi">' + kpis.map(function(k){
     var deltaHtml = '';
