@@ -27,7 +27,7 @@
        status/meaning. */
     --bg:#e3c99c;
     --panel:#ffffff;
-    --glass:rgba(255,255,255,.55);
+    --glass:rgba(255,255,255,.46);
     --panel-raised:#f4f1ea;
     --panel-raised-2:#ece7dc;
     --border:rgba(30,25,15,.1);
@@ -52,9 +52,9 @@
     --shadow-sm:0 1px 2px rgba(30,25,15,.04), 0 2px 10px rgba(30,25,15,.06);
     --shadow-md:0 10px 34px rgba(30,25,15,.1);
     --gradient-wash:
-      radial-gradient(1300px circle at 14% 4%, rgba(255,221,150,.95), transparent 58%),
-      radial-gradient(900px circle at 96% 100%, rgba(31,122,69,.10), transparent 60%),
-      linear-gradient(165deg, #ad94bd 0%, #d79a78 26%, #eec587 48%, #e9cf9f 68%, #ddc9a0 100%);
+      radial-gradient(1500px circle at 12% 2%, rgba(255,221,150,.95), transparent 70%),
+      radial-gradient(1100px circle at 96% 100%, rgba(31,122,69,.10), transparent 70%),
+      linear-gradient(180deg, #ad94bd 0%, #c293a0 16%, #d79a78 32%, #eec587 48%, #e2b87f 68%, #d9a865 85%, #c98f5a 100%);
     color-scheme:light;
   }
   @media (prefers-color-scheme: dark){
@@ -126,7 +126,8 @@
     color:var(--fg-dim);font-size:13px;font-weight:450;cursor:pointer;border:none;background:transparent;
     width:100%;text-align:left;
   }
-  .nav-icon{flex:none;width:24px;height:24px;border-radius:7px;background:var(--panel-raised);display:flex;align-items:center;justify-content:center;transition:background .12s;}
+  .nav-icon{flex:none;width:24px;height:24px;border-radius:7px;background:var(--panel-raised);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;transition:background .12s;}
+  .nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--fg-faint);margin:0 0 6px 10px;font-weight:600;}
   .nav-item svg{flex:none;opacity:.75;width:14px;height:14px;}
   .nav-item:hover{background:var(--panel-raised);color:var(--fg);}
   .nav-item.active{background:var(--panel-raised-2);color:var(--fg);font-weight:600;box-shadow:var(--shadow-xs);}
@@ -326,7 +327,7 @@
     .brand{padding:0;}
     nav.primary{flex-direction:row;flex-wrap:wrap;margin-bottom:0;gap:4px;}
     .nav-item{width:auto;}
-    .side-section,.sidebar-foot{display:none;}
+    .side-section,.sidebar-foot,.nav-label{display:none;}
     .main{padding-top:18px;border-radius:18px;min-height:0;}
     .res-grid{grid-template-columns:110px repeat(4,1fr);font-size:11px;}
     .kanban-grid{display:flex;overflow-x:auto;gap:10px;}
@@ -396,6 +397,7 @@
       <svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.5 6L8 9.5L11.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </div>
 
+    <div class="nav-label">Main</div>
     <nav class="primary" id="primary-nav"></nav>
 
     <div class="side-section">
