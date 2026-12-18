@@ -275,11 +275,12 @@ document.getElementById('fb-submit').addEventListener('click', function(){
     return;
   }
   var user = auth.currentUser;
+  var author = user ? user.email : 'anonymous';
   var btn = document.getElementById('fb-submit');
   btn.disabled = true;
   db.collection('feedback').add({
     text: text,
-    author: user ? user.email : 'anonymous',
+    author: author,
     createdAt: new Date().toISOString(),
     source: 'whats-new'
   }).then(function(){
@@ -287,6 +288,14 @@ document.getElementById('fb-submit').addEventListener('click', function(){
     statusEl.textContent = 'Thanks — got it! 🎉';
     statusEl.className = 'fb-status ok';
     btn.disabled = false;
+    // Also relay into Slack so the 48h auto-ship routine (which reads that
+    // channel) actually sees new feedback — the Firestore box alone is
+    // invisible to it. Best-effort: never blocks the save above.
+    fetch('/api/slack-notify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: ':memo: New feedback on Loom\u2019s what\u2019s-new page, from ' + author + ':\n>' + text.replace(/\n/g, '\n>')})
+    }).catch(function(){});
   }).catch(function(err){
     statusEl.textContent = (err && err.message) || 'Could not send — try again.';
     statusEl.className = 'fb-status err';
