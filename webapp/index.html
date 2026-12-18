@@ -1545,10 +1545,11 @@ function viewBilling(){
     {l:'Unbilled WIP', v:fmtMoney(wip), d:'work completed, not yet invoiced'},
     {l:'Outstanding invoices', v:fmtMoney(sum(open,function(i){return i.amount;})), d:open.length+' open'},
     {l:'Overdue (AP risk)', v:fmtMoney(sum(overdue,function(i){return i.amount;})), d:overdue.length>0?'needs follow-up':'nothing overdue', cls:overdue.length>0?'down':''},
-    {l:'Paid this period', v:fmtMoney(sum(paid,function(i){return i.amount;})), d:'via QuickBooks sync'}
+    {l:'Paid this period', v:fmtMoney(sum(paid,function(i){return i.amount;})), d:'sample data'}
   ];
 
   var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Billing</h1><p class="lede">Track budgets, invoices, and what\u2019s been billed.</p></div></div>';
+  html += '<p class="muted" style="font-size:12.5px;margin:-4px 0 14px;">QuickBooks and bill.com aren\u2019t connected yet (see Integrations) \u2014 the figures below are sample data, not a live sync.</p>';
   html += '<div class="grid-kpi">' + kpis.map(function(k){
     return '<div class="kpi"><div class="l">'+k.l+'</div><div class="vrow"><div class="v">'+k.v+'</div></div>' +
       '<div class="d'+(k.cls?(' '+k.cls):'')+'">'+k.d+'</div></div>';
@@ -1563,12 +1564,12 @@ function viewBilling(){
       '<td class="muted nowrap">'+i.issued+'</td>' +
       '<td class="muted nowrap">'+i.due+'</td></tr>';
   }).join('');
-  html += '<div class="panel"><div class="panel-head"><h2>Invoices</h2><span class="sub">synced from QuickBooks</span></div>' +
+  html += '<div class="panel"><div class="panel-head"><h2>Invoices</h2><span class="sub">sample data</span></div>' +
     '<div class="scroll-x"><table><thead><tr><th>Invoice</th><th>Project</th><th>Status</th><th class="num">Amount</th><th>Issued</th><th>Due</th></tr></thead><tbody>'+rows+'</tbody></table></div>' +
     '</div>';
 
-  html += '<div class="panel"><div class="panel-head"><h2>Expenses &amp; payments</h2><span class="sub">bill.com</span></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:0 0 16px;">Expense entries and vendor payments reconcile against project budgets automatically once bill.com approves them.</p>' +
+  html += '<div class="panel"><div class="panel-head"><h2>Expenses &amp; payments</h2><span class="sub">sample data</span></div>' +
+    '<p class="muted" style="font-size:12.5px;margin:0 0 16px;">Once bill.com is connected, expense entries and vendor payments will reconcile against project budgets automatically \u2014 for now these numbers are illustrative.</p>' +
     '<div class="mini-stats" style="border-bottom:none;padding-bottom:0;">' +
     '<div><div class="stat-label">Pending approval</div><div class="stat-value">3</div></div>' +
     '<div><div class="stat-label">Approved, unpaid</div><div class="stat-value">'+fmtMoney(6400)+'</div></div>' +
