@@ -1010,7 +1010,7 @@ var projectDetailId = null;
 var projectDetailTab = 'overview';
 var taskTrackerViewMode = 'table';
 function viewProjects(){
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Projects</h1></div>' +
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Projects</h1><p class="lede">Every active and completed engagement, in one list.</p></div>' +
     '<button type="button" class="btn btn-accent" id="new-project-btn"'+(isAdmin?'':' disabled')+'>+ New project</button></div>';
 
   html += '<div class="tabbar" style="margin-bottom:16px;">' +
@@ -1335,7 +1335,7 @@ function viewTime(){
   var grandTotal = sum(totalsPerDay, function(x){ return x; });
 
   var isThisWeek = isoDate(currentWeekMonday) === isoDate(THIS_WEEK_MONDAY);
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Time</h1></div>' +
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Time</h1><p class="lede">Log hours for the week and submit for approval.</p></div>' +
     '<div style="display:flex;align-items:center;gap:8px;">' +
     '<button type="button" class="btn" id="week-prev" aria-label="Previous week">&lsaquo;</button>' +
     '<span class="btn" style="cursor:default;min-width:150px;text-align:center;">'+TIMESHEET.weekLabel+'</span>' +
@@ -1473,7 +1473,7 @@ var SEED_INTEGRATIONS = [
   {name:'Zapier', desc:'Connect Loom to thousands of other apps.', connected:false}
 ];
 function viewIntegrations(){
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Integrations</h1></div></div>';
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Integrations</h1><p class="lede">Connect the tools your team already uses.</p></div></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Connected apps</h2><span class="sub">'+INTEGRATIONS.filter(function(i){return i.connected;}).length+' of '+INTEGRATIONS.length+' connected</span></div>';
   html += '<p class="muted" style="margin:-4px 0 16px;font-size:12.5px;">Connect/Disconnect toggles this workspace\'s integration status, shared with your team. Slack is wired up to a real channel &mdash; the rest are still placeholders, not yet wired up to a real third-party API.</p>';
   html += '<div class="cards">' + INTEGRATIONS.map(function(i){
@@ -1534,7 +1534,7 @@ function viewBilling(){
     {l:'Paid this period', v:fmtMoney(sum(paid,function(i){return i.amount;})), d:'via QuickBooks sync'}
   ];
 
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Billing</h1></div></div>';
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Billing</h1><p class="lede">Track budgets, invoices, and what\u2019s been billed.</p></div></div>';
   html += '<div class="grid-kpi">' + kpis.map(function(k){
     return '<div class="kpi"><div class="l">'+k.l+'</div><div class="vrow"><div class="v">'+k.v+'</div></div>' +
       '<div class="d'+(k.cls?(' '+k.cls):'')+'">'+k.d+'</div></div>';
@@ -1573,7 +1573,7 @@ function resCellClass(w){
 
 function viewResourcing(){
   var weekLabels = ['This week','Next week','Week 3','Week 4'];
-  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Resourcing</h1></div>' +
+  var html = '<div class="topbar"><div><div class="crumb">Loom</div><h1>Resourcing</h1><p class="lede">See utilization across the team by week.</p></div>' +
     '<button type="button" class="btn btn-accent" id="new-teammate-btn"'+(isAdmin?'':' disabled')+'>+ Add teammate</button></div>';
   html += '<div class="panel"><div class="panel-head"><h2>Team capacity</h2><span class="sub">% of a 40h week allocated across active projects</span></div>';
 
