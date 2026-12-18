@@ -1595,7 +1595,7 @@ function viewResourcing(){
   RESOURCING.forEach(function(r){
     var u = user(r.id);
     cellsHtml += '<div class="res-name" style="justify-content:space-between;">' +
-      '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'+avatarEl(u,26)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(u.name)+'</span></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'+avatarEl(u,26)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(u.name)+'</span><span class="muted" style="font-size:10.5px;flex:none;">target '+(u.target||85)+'%</span></div>' +
       (isAdmin ? '<div style="display:flex;gap:2px;flex:none;">' +
         '<button type="button" class="btn" data-edit-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Edit" aria-label="Edit">✎</button>' +
         '<button type="button" class="btn" data-delete-teammate="'+escapeHtml(u.id)+'" style="width:22px;height:22px;padding:0;font-size:11px;" title="Remove" aria-label="Remove">×</button>' +
