@@ -1102,6 +1102,9 @@ function viewProject(id){
     html += '<div class="two-col">';
 
     html += '<div class="panel"><div class="panel-head"><h2>Stories</h2><span class="sub">'+p.stories.length+' total</span></div>';
+    if (p.stories.length === 0){
+      html += '<p class="muted" style="margin:6px 0 2px;">No stories yet — add one from the Task Tracker tab.</p>';
+    }
     html += p.stories.map(function(s){
       var a = user(s.assignee);
       var over = s.logged > s.est;
@@ -1116,6 +1119,9 @@ function viewProject(id){
     html += '</div>';
 
     html += '<div class="panel"><div class="panel-head"><h2>Team on this project</h2></div>';
+    if (team.length === 0){
+      html += '<p class="muted" style="margin:6px 0 2px;">No one\u2019s been assigned yet — assignees show up here once stories have one.</p>';
+    }
     html += team.map(function(u){
       var hrs = sum(p.stories.filter(function(s){return s.assignee===u.id;}), function(s){return s.logged;});
       return '<div class="story-row">'+avatarEl(u,26)+'<div class="story-title">'+escapeHtml(u.name)+'<div class="muted" style="font-size:11.5px;font-weight:400;">'+escapeHtml(u.role)+'</div></div>' +
